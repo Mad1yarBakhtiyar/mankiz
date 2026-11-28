@@ -82,6 +82,7 @@ function startGame(deckId, mode, words) {
       <div class="panel done"><div class="big-emoji">📭</div><h2>Мало слов</h2>
       <p class="muted">Для режима «${m.name}» нужно минимум ${m.min} слов в колоде. Сейчас: ${all.length}.</p>
       <div class="btns"><a class="btn primary" href="#/deck/${deckId}">Добавить слова</a></div></div>`;
+    enhanceButtons($('#app'));
     return;
   }
   let list = words ? shuffle(words) : shuffle(pickWords(deckId, mode === 'match' ? 6 : ROUND));
@@ -352,9 +353,10 @@ function resultView() {
 
 function renderGame() {
   if (!game) return;
-  if (game.finished) { $('#app').innerHTML = resultView(); return; }
+  if (game.finished) { $('#app').innerHTML = resultView(); enhanceButtons($('#app')); return; }
   const view = { quiz: quizView, write: writeView, listen: writeView, scramble: scrambleView, match: matchView, tf: tfView }[game.mode];
   $('#app').innerHTML = gameTop() + view();
+  enhanceButtons($('#app'));
   if (game.mode === 'write' || game.mode === 'listen') {
     const inp = $('#g-input');
     if (inp) {
