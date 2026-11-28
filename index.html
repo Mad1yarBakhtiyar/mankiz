@@ -7,11 +7,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>MankiZ — карточки и игры для изучения слов</title>
-  <meta name="description" content="MankiZ — учите иностранные слова с помощью карточек, интервальных повторений, Oxford 3000, JLPT N5 и 11 мини-игр.">
+  <meta name="description" content="MankiZ — учите иностранные слова с помощью карточек, интервальных повторений, Oxford 3000, JLPT N5 и 12 мини-игр.">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -20,12 +20,15 @@
         <span class="logo-badge">M</span>
         <span class="logo-text">Manki<b>Z</b></span>
       </a>
-      <nav class="top-nav">
-        <a href="#/" data-nav="home">Колоды</a>
-        <a href="#/library" data-nav="library">Библиотека</a>
-        <a href="#/known" data-nav="known">Знаю</a>
-        <a href="#/settings" data-nav="settings">Настройки</a>
-      </nav>
+      <div class="topbar-right">
+        <nav class="top-nav">
+          <a href="#/" data-nav="home">Колоды</a>
+          <a href="#/library" data-nav="library">Библиотека</a>
+          <a href="#/known" data-nav="known">Знаю</a>
+          <a href="#/settings" data-nav="settings">Настройки</a>
+        </nav>
+        <button class="theme-btn" id="theme-btn" data-act="toggle-theme" title="Переключить тему" aria-label="Переключить тему">☀️</button>
+      </div>
     </div>
   </header>
 
@@ -41,11 +44,12 @@
   <div id="modal" class="modal hidden"><div class="modal-box" id="modal-box"></div></div>
   <div id="toast" class="toast"></div>
   <input type="file" id="file-input" accept=".json,application/json" hidden>
+  <input type="file" id="csv-input" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
 
-  <script src="kana.js"></script>
-  <script src="data-oxford.js"></script>
-  <script src="data-jlpt-n5.js"></script>
-  <script src="games.js"></script>
-  <script src="app.js"></script>
+  <script src="kana.js?v=6"></script>
+  <script src="data-oxford.js?v=6"></script>
+  <script src="data-jlpt-n5.js?v=6"></script>
+  <script src="games.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

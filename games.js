@@ -1,7 +1,8 @@
 'use strict';
 /* ================== Игровые режимы (11 игр + карточки) ================== */
 const MODES = [
-  { id: 'cards', icon: '🃏', name: 'Карточки', desc: 'Интервальные повторения как в Anki', min: 1 },
+  { id: 'cards', icon: '🃏', name: 'Карточки Anki', desc: 'Интервальные повторения по расписанию', min: 1 },
+  { id: 'quizlet', icon: '⚡', name: 'Быстрый (Quizlet)', desc: 'Свайп вправо = Знаю, влево = Повторить', min: 1 },
   { id: 'quiz', icon: '✅', name: 'Выбор ответа', desc: 'Выберите перевод из 4 вариантов', min: 4 },
   { id: 'cloze', icon: '📝', name: 'Заполни пропуск', desc: 'Вставьте слово в живой пример', min: 4 },
   { id: 'match', icon: '🧩', name: 'Найди пары', desc: 'Соедините слова с переводами на время', min: 3 },
@@ -10,6 +11,7 @@ const MODES = [
   { id: 'scramble', icon: '🔤', name: 'Собери слово', desc: 'Соберите слово из перемешанных букв', min: 1 },
   { id: 'hangman', icon: '🪢', name: 'Виселица', desc: 'Угадайте слово по буквам за 6 попыток', min: 1 },
   { id: 'listen', icon: '🎧', name: 'Аудирование', desc: 'Послушайте и напишите услышанное', min: 1 },
+  { id: 'speak', icon: '🎤', name: 'Произношение', desc: 'Произнесите слово в микрофон — проверка голосом', min: 1 },
   { id: 'tf', icon: '⚡', name: 'Правда или ложь', desc: 'Блиц-проверка пар за 60 секунд', min: 2 },
   { id: 'sprint', icon: '🚀', name: 'Спринт 60 сек', desc: 'Тест на скорость с комбо и бонус-временем', min: 4 },
   { id: 'survival', icon: '🛡️', name: 'Выживание', desc: 'Бесконечный микс до 3 ошибок', min: 4 },
@@ -95,7 +97,7 @@ function modesGrid(d) {
   return `
   <h3 style="margin-top:26px">🎮 Способы изучения (${MODES.length})</h3>
   <div class="modes">${MODES.map(m => {
-    const href = m.id === 'cards' ? `#/study/${d.id}` : `#/play/${d.id}/${m.id}`;
+    const href = m.id === 'cards' ? `#/study/${d.id}` : m.id === 'quizlet' ? `#/quizlet/${d.id}` : `#/play/${d.id}/${m.id}`;
     const best = bestText(d.id, m.id);
     const inner = `<div class="mode-icon">${m.icon}</div><b>${m.name}</b>`;
     const needTxt = m.id === 'cloze' ? 'Нужны слова с примерами (от 4 слов)' : `Нужно от ${m.min} неизученных слов`;
@@ -106,7 +108,10 @@ function modesGrid(d) {
 }
 
 /* ---------- Жизненный цикл ---------- */
-function stopGame() { clearInterval(gameTimer); gameTimer = null; game = null; }
+function stopGame() {
+  clearInterval(gameTimer); gameTimer = null; game = null;
+  if (typeof stopSpeechRec === 'function') stopSpeechRec();
+}
 
 function startGame(deckId, mode, words) {
   stopGame();
@@ -298,6 +303,8 @@ function setupQ() {
     for (let t = 0; t < 10 && chars.length > 1 && order.every((v, i) => chars[v] === chars[i]); t++) order = shuffle(order);
     s.letters = order.map(i => chars[i]);
     s.picked = []; s.failed = false;
+  } else if (game.mode === 'speak') {
+    s.listening = false; s.heard = ''; s.error = '';
   } else {
     s.hint = 0; s.input = '';
   }
@@ -561,6 +568,37 @@ function memoryView() {
   }).join('')}</div>`;
 }
 
+function speakGameView() {
+  const s = game.s, c = s.card, lang = gLang();
+  const supported = typeof speechRecSupported === 'function' && speechRecSupported();
+  let res = '';
+  if (s.result === 'ok') res = `<div class="g-result correct">✅ Отличное произношение!${s.heard ? ` <span class="muted">(«${esc(s.heard)}»)</span>` : ''}</div>`;
+  else if (s.result === 'almost') res = `<div class="g-result almost">👌 Почти точно! <span class="muted">Услышано: «${esc(s.heard)}»</span></div>`;
+  else if (s.result === 'wrong') res = `<div class="g-result wrong">❌ Попробуй ещё раз <span class="muted">${s.heard ? `· услышано: «${esc(s.heard)}»` : ''}</span></div>`;
+  else if (s.error) res = `<div class="g-result wrong">${esc(s.error)}</div>`;
+
+  return `
+  <div class="flashcard game-card">
+    <div class="muted">Произнесите слово вслух (${esc(langName(lang))})</div>
+    <div class="q">${esc(c.front)} ${spk(c.front)}</div>
+    ${jaSub(c)}
+    <div class="a" style="margin-top:8px">${esc(c.back)}</div>
+    ${c.example ? `<div class="ex">${esc(c.example)}</div>` : ''}
+    ${supported ? `
+      <button class="mic-big ${s.listening ? 'listening' : ''}" data-act="g-mic">
+        ${s.listening ? '🔴 Слушаю… говорите!' : '🎤 Нажми и скажи'}
+      </button>`
+      : '<div class="g-result wrong">Ваш браузер не поддерживает распознавание речи. Откройте сайт в Chrome, Edge или Safari.</div>'}
+    ${res}
+  </div>
+  <div class="answer-bar">
+    ${s.result === 'ok' || s.result === 'almost'
+      ? '<button class="btn primary big" data-act="g-next">Дальше <kbd>Enter</kbd></button>'
+      : `<button class="btn" data-act="g-say">🔊 Послушать образец</button>
+         <button class="btn" data-act="g-speak-skip">Пропустить</button>`}
+  </div>`;
+}
+
 function tfView() {
   const s = game.s;
   return `
@@ -616,7 +654,7 @@ function renderGame() {
   if (game.mode === 'survival') view = game.s.type === 'cloze' ? clozeView : quizView;
   else view = {
     quiz: quizView, cloze: clozeView, sprint: quizView,
-    write: writeView, listen: writeView,
+    write: writeView, listen: writeView, speak: speakGameView,
     scramble: scrambleView, hangman: hangmanView,
     match: matchView, memory: memoryView, tf: tfView,
   }[game.mode];
@@ -785,11 +823,60 @@ function tfAnswer(v) {
   renderGame();
 }
 
+function checkSpokenAlts(alts, card, lang) {
+  const isJa = lang === 'ja-JP';
+  let best = 'wrong';
+  for (const alt of alts) {
+    const r = checkAnswer(alt, card.front, isJa ? card.reading : '', isJa);
+    if (r === 'ok') return 'ok';
+    if (r === 'almost') best = 'almost';
+    if (isJa && card.reading) {
+      const hAlt = typeof toHiragana === 'function' ? toHiragana(alt) : alt;
+      const r2 = checkAnswer(hAlt, card.reading, card.front, true);
+      if (r2 === 'ok') return 'ok';
+      if (r2 === 'almost') best = 'almost';
+    }
+  }
+  return best;
+}
+
+function gameMicStart() {
+  if (!game || game.mode !== 'speak') return;
+  const s = game.s;
+  if (s.listening) { if (typeof stopSpeechRec === 'function') stopSpeechRec(); s.listening = false; return renderGame(); }
+  s.error = '';
+  startSpeechRec(gLang(), {
+    onStart: () => { s.listening = true; renderGame(); },
+    onResult: alts => {
+      s.listening = false;
+      s.heard = alts[0] || '';
+      const res = checkSpokenAlts(alts, s.card, gLang());
+      s.result = res;
+      if (res === 'ok' || res === 'almost') {
+        record(true, s.card);
+        renderGame();
+        later(next, 1150);
+      } else {
+        sfx('bad');
+        renderGame();
+      }
+    },
+    onError: msg => { s.listening = false; s.error = msg; renderGame(); },
+    onEnd: () => { if (s.listening) { s.listening = false; renderGame(); } },
+  });
+}
+
 /* ---------- Клики и клавиши ---------- */
 const gameActions = {
   'g-opt': el => quizPick(+el.dataset.i),
   'g-check': () => writeCheck(false),
   'g-giveup': () => writeCheck(true),
+  'g-mic': gameMicStart,
+  'g-speak-skip': () => {
+    if (!game || game.mode !== 'speak') return;
+    record(false, game.s.card);
+    next();
+  },
   'g-hint': () => {
     const s = game.s;
     s.input = $('#g-input')?.value || '';
@@ -855,6 +942,10 @@ function gameKey(e) {
     case 'listen':
       if (e.key === 'Enter') { e.preventDefault(); writeCheck(false); }
       else $('#g-input')?.focus();
+      break;
+    case 'speak':
+      if (e.code === 'Space') { e.preventDefault(); gameMicStart(); }
+      else if (e.key === 'Enter' && (s.result === 'ok' || s.result === 'almost')) { e.preventDefault(); next(); }
       break;
   }
 }

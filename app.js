@@ -44,7 +44,7 @@ function newCard(deckId, front, back, example = '', reading = '', exampleRu = ''
   };
 }
 
-const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, syncUrl: '', syncKey: '', syncId: '' };
+const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, shuffleStudy: true, theme: 'dark', syncUrl: '', syncKey: '', syncId: '' };
 
 function seed() {
   const id = uid();
@@ -178,22 +178,30 @@ function deckCounts(deckId) {
   };
 }
 
-function nextCard(deckId) {
+function pickFrom(arr, shuffled, excludeId) {
+  if (!arr.length) return null;
+  if (!shuffled) return arr[0];
+  const pool = arr.length > 1 && excludeId ? arr.filter(c => c.id !== excludeId) : arr;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function nextCard(deckId, shuffled = false, excludeId = null) {
   const now = Date.now(), eod = endOfDay();
   const cs = deckCards(deckId);
   const learnDue = cs.filter(c => isLearn(c) && c.due <= now).sort(byDue);
-  if (learnDue.length) return learnDue[0];
+  if (learnDue.length) return pickFrom(learnDue, shuffled, excludeId);
 
   const rev = cs.filter(c => c.state === 'review' && c.due <= eod).sort(byDue);
   const newLeft = Math.max(0, db.settings.newPerDay - newSeenToday(deckId));
   const news = newLeft > 0 ? cs.filter(c => c.state === 'new').sort((a, b) => a.created - b.created) : [];
   if (rev.length && news.length) {
     const n = Math.min(news.length, newLeft);
-    return Math.random() < n / (n + rev.length) ? news[0] : rev[0];
+    return Math.random() < n / (n + rev.length) ? pickFrom(news, shuffled, excludeId) : pickFrom(rev, shuffled, excludeId);
   }
-  if (rev.length) return rev[0];
-  if (news.length) return news[0];
-  return cs.filter(c => isLearn(c) && c.due <= now + LEARN_AHEAD).sort(byDue)[0] || null;
+  if (rev.length) return pickFrom(rev, shuffled, excludeId);
+  if (news.length) return pickFrom(news, shuffled, excludeId);
+  const soon = cs.filter(c => isLearn(c) && c.due <= now + LEARN_AHEAD).sort(byDue);
+  return pickFrom(soon, shuffled, excludeId);
 }
 
 function streak() {
@@ -227,6 +235,91 @@ function speak(text, lang, rate = 0.9) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang || 'en-US'; u.rate = rate;
   speechSynthesis.speak(u);
+}
+
+/* ================== Тема (тёмная / светлая) ================== */
+function applyTheme(theme) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  if (document.documentElement?.dataset) document.documentElement.dataset.theme = t;
+  const meta = $('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'light' ? '#F5F4EF' : '#0B0B0D');
+  const btn = $('#theme-btn');
+  if (btn) {
+    btn.textContent = t === 'light' ? '🌙' : '☀️';
+    btn.title = t === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
+  }
+}
+
+/* ================== Распознавание речи (проверка произношения) ================== */
+let activeRec = null;
+const SpeechRecCtor = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const speechRecSupported = () => Boolean(SpeechRecCtor());
+
+function stopSpeechRec() {
+  if (activeRec) {
+    try { activeRec.abort(); } catch { /* ignore */ }
+    activeRec = null;
+  }
+}
+
+function startSpeechRec(lang, handlers = {}) {
+  const Ctor = SpeechRecCtor();
+  if (!Ctor) {
+    handlers.onError && handlers.onError('Распознавание речи не поддерживается этим браузером');
+    return false;
+  }
+  stopSpeechRec();
+  try {
+    const rec = new Ctor();
+    activeRec = rec;
+    rec.lang = lang || 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 6;
+    rec.onstart = () => handlers.onStart && handlers.onStart();
+    rec.onresult = e => {
+      const res = e.results?.[0];
+      const alts = [];
+      if (res) for (let i = 0; i < res.length; i++) alts.push(res[i].transcript);
+      handlers.onResult && handlers.onResult(alts);
+    };
+    rec.onerror = e => {
+      const map = {
+        'not-allowed': 'Нет доступа к микрофону — разрешите микрофон в браузере',
+        'no-speech': 'Речь не распознана — попробуйте сказать чётче',
+        'audio-capture': 'Микрофон не найден',
+        'network': 'Ошибка сети при распознавании речи',
+      };
+      if (e.error !== 'aborted') handlers.onError && handlers.onError(map[e.error] || `Ошибка: ${e.error}`);
+    };
+    rec.onend = () => {
+      if (activeRec === rec) activeRec = null;
+      handlers.onEnd && handlers.onEnd();
+    };
+    rec.start();
+    return true;
+  } catch {
+    handlers.onError && handlers.onError('Не удалось запустить микрофон');
+    return false;
+  }
+}
+
+function checkCardPronunciation(card, lang, btnEl) {
+  if (!card) return;
+  if (!speechRecSupported()) return toast('Микрофон работает в Chrome, Edge и Safari');
+  if (activeRec) { stopSpeechRec(); btnEl?.classList.remove('mic-active'); return; }
+  startSpeechRec(lang, {
+    onStart: () => { btnEl?.classList.add('mic-active'); toast('🎤 Говорите…'); },
+    onResult: alts => {
+      btnEl?.classList.remove('mic-active');
+      const res = typeof checkSpokenAlts === 'function' ? checkSpokenAlts(alts, card, lang) : 'wrong';
+      const heard = alts[0] || '';
+      if (res === 'ok') { if (typeof playSfx === 'function') playSfx('ok'); toast(`✅ Отлично! («${heard}»)`); }
+      else if (res === 'almost') { if (typeof playSfx === 'function') playSfx('ok'); toast(`👌 Почти! Услышано: «${heard}»`); }
+      else { if (typeof playSfx === 'function') playSfx('bad'); toast(`❌ Услышано: «${heard}»`); }
+    },
+    onError: msg => { btnEl?.classList.remove('mic-active'); toast(msg); },
+    onEnd: () => { btnEl?.classList.remove('mic-active'); },
+  });
 }
 
 /* ================== Главная ================== */
@@ -264,8 +357,8 @@ function viewHome() {
         <div class="muted"><b>${log.reviews}</b> из <b>${goal}</b> ответов · серия ${streak()} 🔥</div>
       </div>
       <div class="goal-actions">
-        ${dueAll ? `<a class="btn primary" href="#/study/all">▶ Повторить всё (${dueAll})</a>` : '<span class="badge review">✓ Всё повторено</span>'}
-        ${hardN ? `<a class="btn" href="#/study/hard">🔥 Сложные (${hardN})</a>` : ''}
+        ${dueAll ? `<button class="btn primary" data-act="choose-study" data-id="all">▶ Повторить всё (${dueAll})</button>` : '<span class="badge review">✓ Всё повторено</span>'}
+        ${hardN ? `<button class="btn" data-act="choose-study" data-id="hard">🔥 Сложные (${hardN})</button>` : ''}
       </div>
     </div>
     <div class="goal-bar"><div style="width:${goalPct}%"></div></div>
@@ -297,8 +390,9 @@ function viewHome() {
           <span class="cnt review" title="Повторить">${c.review}</span>
         </div>
         <div class="deck-actions">
-          <a class="btn primary" href="#/study/${d.id}">▶ Учить</a>
-          <a class="btn" href="#/deck/${d.id}">🎮 Игры и слова</a>
+          <button class="btn primary" data-act="choose-study" data-id="${d.id}">▶ Учить</button>
+          <a class="btn" href="#/quizlet/${d.id}" title="Быстрый режим со свайпами">⚡ Quizlet</a>
+          <a class="btn" href="#/deck/${d.id}">🎮 Игры</a>
         </div>
       </div>`).join('') : ''}
     <button class="deck-card add-deck" data-act="new-deck"><span>＋</span>Создать свою колоду</button>
@@ -318,7 +412,10 @@ function deckHead(d) {
       <h1>${esc(d.name)}</h1>
       <div class="muted">${langName(d.lang)} · ${dirName(d.direction)} · ${c.total} слов${c.known ? ` · знаю ${c.known}` : ''}</div>
     </div>
-    <a class="btn primary big" href="#/study/${d.id}">▶ Учить${due ? ` (${due})` : ''}</a>
+    <div class="btns">
+      <a class="btn primary big" href="#/quizlet/${d.id}">⚡ Быстрый (Quizlet)</a>
+      <button class="btn big" data-act="choose-study" data-id="${d.id}">▶ Учить${due ? ` (${due})` : ''}</button>
+    </div>
   </div>
   <div class="row-between" style="margin-top:16px">
     <div class="counts big">
@@ -327,7 +424,8 @@ function deckHead(d) {
       <span class="cnt review" title="Повторить">${c.review}</span>
     </div>
     <div class="btns">
-      <button class="btn" data-act="import" data-id="${d.id}">📥 Импорт списком</button>
+      <button class="btn" data-act="import" data-id="${d.id}">📥 Импорт CSV / список</button>
+      <button class="btn" data-act="export-csv" data-id="${d.id}">📤 Экспорт CSV</button>
       <button class="btn" data-act="deck-settings" data-id="${d.id}">⚙ Настройки</button>
       <button class="btn danger" data-act="delete-deck" data-id="${d.id}">Удалить</button>
     </div>
@@ -354,10 +452,15 @@ function viewDeck(d) {
   </form>
   <div class="row-between">
     <h3 style="margin:0">Слова в колоде</h3>
-    <input id="search" placeholder="🔍 Поиск…">
+    <div class="deck-list-tools">
+      <button class="btn small" data-act="shuffle-deck-list" data-id="${d.id}" title="Перемешать порядок слов">🔀 Перемешать</button>
+      <input id="search" placeholder="🔍 Поиск…">
+    </div>
   </div>
   <div id="card-list" class="card-list"></div>`;
 }
+
+let deckShuffleOrder = {};
 
 function cardStatus(c) {
   const now = Date.now();
@@ -369,9 +472,15 @@ function cardStatus(c) {
 
 function renderCardList(deckId) {
   const q = ($('#search')?.value || '').toLowerCase().trim();
-  const list = deckCards(deckId)
-    .filter(c => !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q) || (c.reading || '').toLowerCase().includes(q))
-    .sort((a, b) => b.created - a.created);
+  let list = deckCards(deckId)
+    .filter(c => !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q) || (c.reading || '').toLowerCase().includes(q));
+  const order = deckShuffleOrder[deckId];
+  if (order) {
+    const pos = new Map(order.map((id, idx) => [id, idx]));
+    list.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 99999) - (pos.has(b.id) ? pos.get(b.id) : 99999));
+  } else {
+    list.sort((a, b) => b.created - a.created);
+  }
   $('#card-list').innerHTML = list.length ? list.map(c => {
     const [cls, txt] = cardStatus(c);
     const meta = c.reading && c.reading !== c.front ? `<span class="meta-pill">${esc(c.reading)}</span>` : '';
@@ -463,25 +572,76 @@ function openDeckForm(deck) {
   });
 }
 
-function parseLines(text) {
-  return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
-    let parts;
-    if (l.includes('\t')) parts = l.split('\t');
-    else if (l.includes(';')) parts = l.split(';');
-    else if (/\s[-–—]\s/.test(l)) parts = l.split(/\s[-–—]\s/);
-    else if (l.includes('=')) parts = l.split('=');
-    else if (l.includes(',')) { const i = l.indexOf(','); parts = [l.slice(0, i), l.slice(i + 1)]; }
-    else return null;
-    const [f, b, ...ex] = parts.map(s => s.trim());
-    return f && b ? [f, b, ex.join('; ')] : null;
-  }).filter(Boolean);
+function splitCSVRow(line, sep) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') q = false;
+      else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) { out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
 }
+
+function parseLines(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const lines = clean.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const rows = [];
+  const headerWords = new Set(['word', 'front', 'term', 'слово', 'термин', 'вопрос']);
+  const headerBacks = new Set(['translation', 'back', 'definition', 'meaning', 'перевод', 'значение', 'ответ']);
+  lines.forEach((l, idx) => {
+    let parts;
+    if (l.includes('\t')) parts = splitCSVRow(l, '\t');
+    else if (l.includes(';')) parts = splitCSVRow(l, ';');
+    else if (/\s[-–—]\s/.test(l)) parts = l.split(/\s[-–—]\s/).map(s => s.trim());
+    else if (l.includes('=') && !l.includes(',')) parts = l.split('=').map(s => s.trim());
+    else if (l.includes(',')) parts = splitCSVRow(l, ',');
+    else return;
+    if (parts.length < 2) return;
+    const f = parts[0], b = parts[1];
+    if (!f || !b) return;
+    if (idx === 0 && headerWords.has(f.toLowerCase()) && headerBacks.has(b.toLowerCase())) return;
+    if (parts.length >= 4) rows.push([f, b, parts[3] || '', parts[2] || '', parts[4] || '']);
+    else rows.push([f, b, parts[2] || '', '', '']);
+  });
+  return rows;
+}
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function exportDeckCSV(deckId) {
+  const d = getDeck(deckId);
+  if (!d) return;
+  const cs = deckCards(deckId);
+  const head = ['word', 'translation', 'reading', 'example', 'example_ru'].join(',');
+  const body = cs.map(c => [c.front, c.back, c.reading || '', c.example || '', c.exampleRu || ''].map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + head + '\r\n' + body], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  const safe = d.name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 40) || 'deck';
+  a.href = URL.createObjectURL(blob);
+  a.download = `mankiz-${safe}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast(`Экспортировано слов: ${cs.length}`);
+}
+
+let csvImportTargetTa = null;
 
 function openImport(deckId) {
   openModal(`
-    <h2>Импорт слов списком</h2>
-    <p class="muted">Одно слово на строку. Разделитель: <b>–</b>, <b>;</b>, <b>=</b>, <b>Tab</b> или запятая. Третья часть — пример (необязательно).</p>
-    <textarea id="imp-text" placeholder="apple - яблоко&#10;dog - собака - I have a dog.&#10;cat; кошка&#10;to go = идти"></textarea>
+    <h2>Импорт из CSV / списка</h2>
+    <p class="muted">Загрузите <b>.csv / .tsv / .txt</b> (как в Anki, Quizlet, Excel) или вставьте текст. Колонки: <i>слово, перевод, [пример]</i> или <i>слово, перевод, чтение, пример, перевод примера</i>.</p>
+    <div class="btns" style="margin-bottom:12px">
+      <button type="button" class="btn" id="imp-file-btn">📂 Выбрать файл (.csv / .tsv / .txt)</button>
+    </div>
+    <textarea id="imp-text" placeholder="apple, яблоко, I eat an apple.&#10;dog - собака - I have a dog.&#10;食べる&#9;есть&#9;たべる&#9;朝ごはんを食べます。&#9;Я ем завтрак."></textarea>
     <p class="muted" id="imp-info">Распознано: 0</p>
     <label class="check"><input type="checkbox" id="imp-skip" checked> Пропускать слова, которые уже есть в колоде</label>
     <div class="modal-actions">
@@ -489,16 +649,21 @@ function openImport(deckId) {
       <button type="button" class="btn primary" id="imp-go">Импортировать</button>
     </div>`, box => {
     const ta = $('#imp-text', box);
-    ta.oninput = () => { $('#imp-info', box).textContent = `Распознано: ${parseLines(ta.value).length}`; };
+    const updateInfo = () => { $('#imp-info', box).textContent = `Распознано: ${parseLines(ta.value).length}`; };
+    ta.oninput = updateInfo;
+    $('#imp-file-btn', box).onclick = () => {
+      csvImportTargetTa = { ta, updateInfo };
+      $('#csv-input').click();
+    };
     $('#imp-go', box).onclick = () => {
       const rows = parseLines(ta.value);
       const existing = new Set(deckCards(deckId).map(c => c.front.toLowerCase()));
       const skip = $('#imp-skip', box).checked;
       let added = 0;
-      rows.forEach(([f, b, ex]) => {
+      rows.forEach(([f, b, ex, rd, exRu]) => {
         if (skip && existing.has(f.toLowerCase())) return;
         existing.add(f.toLowerCase());
-        db.cards.push(newCard(deckId, f, b, ex)); added++;
+        db.cards.push(newCard(deckId, f, b, ex, rd, exRu)); added++;
       });
       save(); closeModal(); refreshDeck(deckId);
       toast(`Добавлено слов: ${added}`);
@@ -539,40 +704,37 @@ function openEditCard(card) {
   });
 }
 
-/* ================== Свайпы для карточек и отбора ================== */
+/* ================== Свайпы для карточек (тач + мышь) ================== */
 let justSwiped = false;
 function attachSwipe(el, opts) {
-  if (!el || !('ontouchstart' in window || navigator.maxTouchPoints > 0)) return;
+  if (!el) return;
   let sx = 0, sy = 0, dx = 0, dy = 0, active = false;
   const badge = el.querySelector('.swipe-badge');
-  el.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || e.target.closest('button, a, input')) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-    dx = 0; dy = 0; active = true;
-    el.style.transition = 'none';
-  }, { passive: true });
 
-  el.addEventListener('touchmove', e => {
+  function start(x, y, target) {
+    if (target.closest('button, a, input')) return;
+    sx = x; sy = y; dx = 0; dy = 0; active = true;
+    el.style.transition = 'none';
+  }
+  function move(x, y) {
     if (!active) return;
-    dx = e.touches[0].clientX - sx;
-    dy = e.touches[0].clientY - sy;
+    dx = x - sx; dy = y - sy;
     if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
     const isUp = opts.onUp && dy < -30 && Math.abs(dy) > Math.abs(dx) * 1.15;
     if (isUp) {
       el.style.transform = `translate3d(0, ${Math.max(dy, -120)}px, 0)`;
       if (badge) { badge.textContent = opts.upLabel || '★ Знаю'; badge.className = 'swipe-badge show up'; }
     } else if (Math.abs(dx) > Math.abs(dy)) {
-      const clamped = Math.max(-150, Math.min(150, dx));
+      const clamped = Math.max(-160, Math.min(160, dx));
       el.style.transform = `translate3d(${clamped}px, 0, 0) rotate(${clamped * 0.045}deg)`;
       if (badge) {
-        if (dx > 28 && opts.onRight) { badge.textContent = opts.rightLabel || '✓ Хорошо'; badge.className = 'swipe-badge show right'; }
-        else if (dx < -28 && opts.onLeft) { badge.textContent = opts.leftLabel || '✕ Снова'; badge.className = 'swipe-badge show left'; }
+        if (dx > 28 && opts.onRight) { badge.textContent = opts.rightLabel || '✓ Знаю'; badge.className = 'swipe-badge show right'; }
+        else if (dx < -28 && opts.onLeft) { badge.textContent = opts.leftLabel || '↻ Повторить'; badge.className = 'swipe-badge show left'; }
         else { badge.className = 'swipe-badge'; }
       }
     }
-  }, { passive: true });
-
-  el.addEventListener('touchend', () => {
+  }
+  function end() {
     if (!active) return;
     active = false;
     el.style.transition = 'transform .2s ease-out';
@@ -589,7 +751,271 @@ function attachSwipe(el, opts) {
       el.style.transform = '';
       if (badge) badge.className = 'swipe-badge';
     }
-  }, { passive: true });
+  }
+
+  el.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
+  el.addEventListener('touchmove', e => { if (active && e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  el.addEventListener('touchend', end, { passive: true });
+
+  if (opts.allowMouse) {
+    el.addEventListener('mousedown', e => { if (e.button === 0) start(e.clientX, e.clientY, e.target); });
+    const onMM = e => { if (active) move(e.clientX, e.clientY); };
+    const onMU = () => { if (active) end(); };
+    window.addEventListener('mousemove', onMM);
+    window.addEventListener('mouseup', onMU);
+    el._cleanupSwipe = () => { window.removeEventListener('mousemove', onMM); window.removeEventListener('mouseup', onMU); };
+  }
+}
+
+/* ================== Выбор режима изучения (Anki vs Quizlet) ================== */
+function openStudyChooser(deckId) {
+  const info = studyDeckInfo(deckId);
+  if (!info) return;
+  const shuf = db.settings.shuffleStudy !== false;
+  openModal(`
+    <h2>Выберите режим изучения</h2>
+    <p class="muted" style="margin-bottom:16px">${esc(info.name)}</p>
+    <div class="chooser-grid">
+      <button type="button" class="chooser-card" data-act="start-mode" data-mode="study" data-id="${esc(deckId)}">
+        <div class="chooser-icon">🧠</div>
+        <b>1. Режим Anki</b>
+        <span>Интервальные повторения: Снова / Трудно / Хорошо / Легко. Запоминание надолго.</span>
+      </button>
+      <button type="button" class="chooser-card accent" data-act="start-mode" data-mode="quizlet" data-id="${esc(deckId)}">
+        <div class="chooser-icon">⚡</div>
+        <b>2. Быстрый (как Quizlet)</b>
+        <span>Свайп вправо = Знаю, свайп влево = Повторить снова. Быстро и без таймеров.</span>
+      </button>
+    </div>
+    <label class="check" style="margin-top:16px"><input type="checkbox" id="chooser-shuffle" ${shuf ? 'checked' : ''}> 🔀 Перемешать слова (чтобы не запоминать по порядку)</label>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-act="close">Отмена</button>
+    </div>`, box => {
+    const chk = $('#chooser-shuffle', box);
+    if (chk) chk.onchange = e => { db.settings.shuffleStudy = e.target.checked; save(); };
+  });
+}
+
+/* ================== Быстрый режим карточек (Quizlet) ================== */
+let qz = null;
+let lastSwipeEl = null;
+
+function cleanupSwipe() {
+  if (lastSwipeEl && lastSwipeEl._cleanupSwipe) { lastSwipeEl._cleanupSwipe(); lastSwipeEl = null; }
+}
+
+function shuffleArr(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getQuizletPool(deckId) {
+  if (deckId === 'all') return db.cards.filter(c => c.state !== 'known');
+  if (deckId === 'hard') return hardCards();
+  return deckCards(deckId).filter(c => c.state !== 'known');
+}
+
+function startQuizlet(deckId, customCards) {
+  cleanupSwipe();
+  const info = studyDeckInfo(deckId);
+  if (!info) { location.hash = '#/'; return; }
+  const pool = customCards ? [...customCards] : getQuizletPool(deckId);
+  const shuffled = db.settings.shuffleStudy !== false;
+  qz = {
+    deckId,
+    queue: shuffled ? shuffleArr(pool) : pool,
+    idx: 0,
+    knownCards: [],
+    againCards: [],
+    revealed: false,
+    showReading: false,
+    shuffled,
+    flippedSides: false,
+    undo: null,
+  };
+  renderQuizlet();
+}
+
+function qzShuffleRemaining() {
+  if (!qz) return;
+  const head = qz.queue.slice(0, qz.idx);
+  const tail = shuffleArr(qz.queue.slice(qz.idx));
+  qz.queue = head.concat(tail);
+  qz.shuffled = true;
+  qz.revealed = false;
+  qz.showReading = false;
+  if (typeof playSfx === 'function') playSfx('flip');
+  toast('Слова перемешаны 🔀');
+  renderQuizlet();
+}
+
+function qzDecide(knew) {
+  if (!qz || qz.idx >= qz.queue.length) return;
+  const card = qz.queue[qz.idx];
+  const log = dayLog();
+  qz.undo = { idx: qz.idx, knew, log: JSON.stringify(log), card: { ...card } };
+  log.reviews++;
+  if (knew) {
+    qz.knownCards.push(card);
+    log.correct++;
+    if (typeof playSfx === 'function') playSfx('ok');
+  } else {
+    qz.againCards.push(card);
+    const live = db.cards.find(x => x.id === card.id);
+    if (live) live.lapses = (live.lapses || 0) + 1;
+    if (typeof playSfx === 'function') playSfx('bad');
+  }
+  qz.idx++;
+  qz.revealed = false;
+  qz.showReading = false;
+  save();
+  renderQuizlet();
+  const nxt = qz.queue[qz.idx];
+  if (nxt && db.settings.autoSpeak) {
+    const nd = getDeck(nxt.deckId);
+    if (nd) setTimeout(() => qz?.queue?.[qz.idx]?.id === nxt.id && speak(nxt.front, nd.lang), 180);
+  }
+}
+
+function qzUndo() {
+  const u = qz?.undo;
+  if (!u) return;
+  qz.idx = u.idx;
+  if (u.knew) qz.knownCards.pop();
+  else qz.againCards.pop();
+  const i = db.cards.findIndex(x => x.id === u.card.id);
+  if (i >= 0) db.cards[i] = u.card;
+  db.history[dateKey()] = JSON.parse(u.log);
+  qz.revealed = false;
+  qz.undo = null;
+  save(); renderQuizlet(); toast('Отменено');
+}
+
+function qzKnowForever() {
+  if (!qz || qz.idx >= qz.queue.length) return;
+  const card = qz.queue[qz.idx];
+  const d = getDeck(card.deckId);
+  markWordKnown(d.lang, card.front, card.back, card.reading, card.example, card.exampleRu);
+  if (typeof playSfx === 'function') playSfx('know');
+  toast(`«${card.front}» — навсегда в «Знаю»`);
+  qz.queue.splice(qz.idx, 1);
+  qz.revealed = false;
+  renderQuizlet();
+}
+
+function renderQuizlet() {
+  cleanupSwipe();
+  const app = $('#app');
+  if (!qz || !app) return;
+  const info = studyDeckInfo(qz.deckId);
+  const backHref = info.virtual ? '#/' : `#/deck/${info.id}`;
+  const total = qz.queue.length;
+  const pct = total ? (qz.idx / total) * 100 : 100;
+
+  const top = `
+  <div class="study-top">
+    <a href="${backHref}" class="back">← ${esc(info.name)}</a>
+    <div class="qz-counters">
+      <span class="cnt learn" title="Повторить снова">↻ ${qz.againCards.length}</span>
+      <span class="qz-pos">${Math.min(qz.idx + 1, total)} / ${total}</span>
+      <span class="cnt review" title="Знаю">✓ ${qz.knownCards.length}</span>
+    </div>
+    <div class="btns">
+      ${qz.undo ? '<button class="btn small" data-act="qz-undo">↶</button>' : ''}
+      <a class="btn small" href="#/study/${qz.deckId}" title="Переключиться на режим Anki">🧠 Anki</a>
+      ${qz.idx < total ? `<button class="btn small ${qz.shuffled ? 'shuf-on' : ''}" data-act="qz-shuffle" title="Перемешать оставшиеся слова">🔀 Перемешать</button>` : ''}
+      ${qz.idx < total ? '<button class="btn small" data-act="qz-sides" title="Поменять стороны местами">⇅</button>' : ''}
+      ${qz.idx < total ? '<button class="btn small know-action" data-act="qz-forever" title="Убрать слово навсегда в «Знаю»">★</button>' : ''}
+    </div>
+  </div>
+  <div class="g-progress"><div style="width:${pct}%"></div></div>`;
+
+  if (total === 0) {
+    app.innerHTML = top + `
+    <div class="panel done">
+      <div class="big-emoji">📭</div>
+      <h2>Нет слов на изучении</h2>
+      <p class="muted">Все слова в этой колоде уже отмечены «Знаю» или колода пуста.</p>
+      <div class="btns"><a class="btn primary" href="${backHref}">Назад</a></div>
+    </div>`;
+    enhanceButtons(app);
+    return;
+  }
+
+  if (qz.idx >= total) {
+    const acc = Math.round((qz.knownCards.length / total) * 100);
+    const emoji = qz.againCards.length === 0 ? '🏆' : acc >= 70 ? '🎉' : '💪';
+    app.innerHTML = top + `
+    <div class="panel done">
+      <div class="big-emoji">${emoji}</div>
+      <h2>${qz.againCards.length === 0 ? 'Идеально! Все слова знаешь!' : 'Раунд завершён'}</h2>
+      <div class="score-big">${acc}%</div>
+      <p class="muted">✓ Знаю: <b>${qz.knownCards.length}</b> · ↻ Повторить: <b>${qz.againCards.length}</b></p>
+      <div class="btns">
+        ${qz.againCards.length ? `<button class="btn primary big" data-act="qz-retry-again">↻ Повторить сложные (${qz.againCards.length})</button>` : ''}
+        <button class="btn ${qz.againCards.length ? '' : 'primary big'}" data-act="qz-restart-shuf">🔀 Всё заново вперемешку</button>
+        ${qz.knownCards.length ? `<button class="btn know-action" data-act="qz-save-known">★ Перенести ${qz.knownCards.length} в «Знаю» навсегда</button>` : ''}
+        <a class="btn" href="${backHref}">Назад</a>
+      </div>
+    </div>`;
+    enhanceButtons(app);
+    return;
+  }
+
+  const card = qz.queue[qz.idx];
+  const d = getDeck(card.deckId);
+  const rev = qz.flippedSides !== (d?.direction === 'reverse');
+  const q = rev ? card.back : card.front;
+  const a = rev ? card.front : card.back;
+  const isJa = d?.lang === 'ja-JP';
+  const hasReading = card.reading && card.reading !== card.front;
+  const rm = jaRomaji(card.reading, card.front, d?.lang);
+  const readingHtml = `<div class="fc-reading">${hasReading ? esc(card.reading) : ''}${rm ? ` <span class="romaji">(${esc(rm)})</span>` : ''}</div>`;
+  const spk = `<button class="icon-btn" data-act="speak-text" data-t="${esc(card.front)}" data-lang="${esc(d?.lang || 'en-US')}" title="Произнести (R)">🔊</button><button class="icon-btn" data-act="qz-mic" title="Проверить произношение">🎤</button>`;
+  const frontMeta = !rev && (hasReading || rm)
+    ? (isJa
+      ? (qz.showReading ? readingHtml : '<button class="hint-chip" data-act="qz-reading">👁 Показать чтение</button>')
+      : `<div class="fc-pos">${esc(card.reading)}</div>`)
+    : '';
+  const backReading = (hasReading || rm) && (rev || isJa) ? readingHtml : '';
+  const usageBox = card.example ? `
+    <div class="usage-box">
+      <div class="usage-label">Как использовать</div>
+      <div class="usage-ex">${esc(card.example)} <button class="icon-btn" data-act="speak-text" data-t="${esc(card.example)}" data-lang="${esc(d?.lang || 'en-US')}" title="Озвучить пример">🔊</button></div>
+      ${card.exampleRu ? `<div class="usage-ru">${esc(card.exampleRu)}</div>` : ''}
+    </div>` : '';
+
+  app.innerHTML = top + `
+  <div class="flashcard qz-card" id="qz-fc" data-act="qz-flip">
+    <div class="swipe-badge"></div>
+    ${info.virtual && d ? `<div class="fc-deck-tag">${esc(d.name)}</div>` : ''}
+    <div class="q">${esc(q)} ${rev ? '' : spk}</div>
+    ${frontMeta}
+    ${qz.revealed ? `
+      <hr>
+      ${backReading}
+      <div class="a">${esc(a)} ${rev ? spk : ''}</div>
+      ${usageBox}`
+      : '<div class="hint">Нажми, чтобы перевернуть · Свайп ← Повторить / Свайп → Знаю</div>'}
+  </div>
+  <div class="qz-bar">
+    <button class="tf-btn no" data-act="qz-again">↻ Повторить <kbd>←</kbd></button>
+    <button class="tf-btn yes" data-act="qz-know">✓ Знаю <kbd>→</kbd></button>
+  </div>
+  <div class="shortcuts">Пробел — перевернуть · ← — Повторить · → — Знаю · S — перемешать · R — озвучить · Ctrl+Z — отмена</div>`;
+  enhanceButtons(app);
+
+  const fc = $('#qz-fc');
+  lastSwipeEl = fc;
+  attachSwipe(fc, {
+    allowMouse: true,
+    onLeft: () => qzDecide(false), leftLabel: '↻ Повторить',
+    onRight: () => qzDecide(true), rightLabel: '✓ Знаю',
+  });
 }
 
 /* ================== Режим обучения ================== */
@@ -617,19 +1043,17 @@ function studyCounts(deckId) {
 }
 
 function pickNext() {
+  const prevId = session.card?.id || null;
+  const shuf = Boolean(session.shuffled);
   if (session.deckId === 'all') {
-    let found = null;
-    for (const d of db.decks) {
-      const c = nextCard(d.id);
-      if (c) { found = c; break; }
-    }
-    session.card = found;
+    const pools = db.decks.map(d => nextCard(d.id, shuf, prevId)).filter(Boolean);
+    session.card = pools.length ? (shuf ? pools[Math.floor(Math.random() * pools.length)] : pools[0]) : null;
   } else if (session.deckId === 'hard') {
     session.hardDone ||= new Set();
     const pool = hardCards().filter(c => !session.hardDone.has(c.id)).sort((a, b) => b.lapses - a.lapses || a.ease - b.ease);
-    session.card = pool[0] || null;
+    session.card = pickFrom(pool, shuf, prevId);
   } else {
-    session.card = nextCard(session.deckId);
+    session.card = nextCard(session.deckId, shuf, prevId);
   }
   session.revealed = false;
   session.showReading = false;
@@ -658,7 +1082,9 @@ function renderStudy() {
       <span class="cnt review ${st === 'review' ? 'active' : ''}" title="Повторить">${c.review}</span>
     </div>
     <div class="btns">
-      ${session.undo ? '<button class="btn small" data-act="undo">↶ Отменить</button>' : ''}
+      ${session.undo ? '<button class="btn small" data-act="undo">↶</button>' : ''}
+      <a class="btn small" href="#/quizlet/${session.deckId}" title="Переключиться на быстрый режим (Quizlet)">⚡ Quizlet</a>
+      ${card ? `<button class="btn small ${session.shuffled ? 'shuf-on' : ''}" data-act="toggle-study-shuffle" title="Перемешать слова (S)">🔀 Перемешать</button>` : ''}
       ${card ? '<button class="btn small know-action" data-act="know-current" title="Не изучать это слово (K)">✓ Знаю</button>' : ''}
       ${card ? '<button class="btn small" data-act="edit-current">✏️</button>' : ''}
     </div>
@@ -684,7 +1110,7 @@ function renderStudy() {
 
   const q = session.reversed ? card.back : card.front;
   const a = session.reversed ? card.front : card.back;
-  const spk = '<button class="icon-btn" data-act="speak" title="Произнести (R)">🔊</button>';
+  const spk = '<button class="icon-btn" data-act="speak" title="Произнести (R)">🔊</button><button class="icon-btn" data-act="study-mic" title="Проверить произношение">🎤</button>';
   const now = Date.now();
   const rates = [[1, 'Снова', 'again'], [2, 'Трудно', 'hard'], [3, 'Хорошо', 'good'], [4, 'Легко', 'easy']];
   const isJa = d.lang === 'ja-JP';
@@ -866,6 +1292,7 @@ function viewSettings() {
           <input type="number" id="daily-goal" min="5" max="1000" value="${st.dailyGoal || 25}">
         </label>
       </div>
+      <label class="check"><input type="checkbox" id="opt-light" ${st.theme === 'light' ? 'checked' : ''}> ☀️ Светлая тема (для чтения днём)</label>
       <label class="check"><input type="checkbox" id="opt-sound" ${st.sound !== false ? 'checked' : ''}> Звуковые эффекты при ответах</label>
       <label class="check"><input type="checkbox" id="opt-haptics" ${st.haptics !== false ? 'checked' : ''}> Лёгкая вибрация на телефоне</label>
       <label class="check"><input type="checkbox" id="opt-autospeak" ${st.autoSpeak ? 'checked' : ''}> Автоозвучка слова при показе карточки</label>
@@ -911,6 +1338,7 @@ function mountSettings() {
     const v = Math.max(5, Math.min(1000, parseInt(e.target.value, 10) || 25));
     db.settings.dailyGoal = v; e.target.value = v; save(); toast('Сохранено');
   };
+  $('#opt-light').onchange = e => { db.settings.theme = e.target.checked ? 'light' : 'dark'; applyTheme(db.settings.theme); save(); };
   $('#opt-sound').onchange = e => { db.settings.sound = e.target.checked; save(); if (e.target.checked && typeof playSfx === 'function') playSfx('ok'); };
   $('#opt-haptics').onchange = e => { db.settings.haptics = e.target.checked; save(); };
   $('#opt-autospeak').onchange = e => { db.settings.autoSpeak = e.target.checked; save(); };
@@ -940,6 +1368,22 @@ $('#file-input').onchange = e => {
   e.target.value = '';
 };
 
+const csvInput = $('#csv-input');
+if (csvInput) {
+  csvInput.onchange = e => {
+    const file = e.target.files[0];
+    if (!file || !csvImportTargetTa) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      csvImportTargetTa.ta.value = String(reader.result || '');
+      csvImportTargetTa.updateInfo();
+      toast(`Файл загружен: ${file.name}`);
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+}
+
 /* ================== Действия (делегирование кликов) ================== */
 const actions = {
   'close': closeModal,
@@ -953,6 +1397,22 @@ const actions = {
     save(); toast('Колода удалена'); location.hash = '#/';
   },
   'import': el => openImport(el.dataset.id),
+  'export-csv': el => exportDeckCSV(el.dataset.id),
+  'toggle-theme': () => {
+    db.settings.theme = db.settings.theme === 'light' ? 'dark' : 'light';
+    applyTheme(db.settings.theme); save();
+  },
+  'study-mic': el => {
+    if (!session?.card) return;
+    const d = getDeck(session.card.deckId);
+    checkCardPronunciation(session.card, d?.lang, el);
+  },
+  'qz-mic': el => {
+    if (!qz || qz.idx >= qz.queue.length) return;
+    const c = qz.queue[qz.idx];
+    const d = getDeck(c.deckId);
+    checkCardPronunciation(c, d?.lang, el);
+  },
   'edit-card': el => openEditCard(db.cards.find(c => c.id === el.dataset.id)),
   'del-card': el => {
     const c = db.cards.find(x => x.id === el.dataset.id);
@@ -1018,6 +1478,55 @@ const actions = {
     log.newSeen[session.deckId] = (log.newSeen[session.deckId] || 0) - 10;
     save(); pickNext(); renderStudy();
   },
+  'choose-study': el => openStudyChooser(el.dataset.id),
+  'start-mode': el => {
+    const chk = $('#chooser-shuffle');
+    if (chk) { db.settings.shuffleStudy = chk.checked; save(); }
+    closeModal();
+    location.hash = `#/${el.dataset.mode}/${el.dataset.id}`;
+  },
+  'toggle-study-shuffle': () => {
+    if (!session) return;
+    session.shuffled = !session.shuffled;
+    db.settings.shuffleStudy = session.shuffled;
+    save();
+    pickNext(); renderStudy();
+    toast(session.shuffled ? 'Слова перемешаны 🔀' : 'По порядку');
+  },
+  'shuffle-deck-list': el => {
+    const id = el.dataset.id;
+    deckShuffleOrder[id] = shuffleArr(deckCards(id).map(c => c.id));
+    renderCardList(id);
+    if (typeof playSfx === 'function') playSfx('flip');
+    toast('Список слов перемешан 🔀');
+  },
+  'qz-flip': () => {
+    if (justSwiped || !qz || qz.idx >= qz.queue.length) return;
+    qz.revealed = !qz.revealed;
+    if (typeof playSfx === 'function') playSfx('flip');
+    renderQuizlet();
+  },
+  'qz-reading': () => { if (!qz) return; qz.showReading = !qz.showReading; renderQuizlet(); },
+  'qz-again': () => qzDecide(false),
+  'qz-know': () => qzDecide(true),
+  'qz-shuffle': qzShuffleRemaining,
+  'qz-sides': () => { if (!qz) return; qz.flippedSides = !qz.flippedSides; qz.revealed = false; renderQuizlet(); toast('Стороны перевёрнуты ⇅'); },
+  'qz-undo': qzUndo,
+  'qz-forever': qzKnowForever,
+  'qz-retry-again': () => qz && startQuizlet(qz.deckId, qz.againCards),
+  'qz-restart-shuf': () => { if (!qz) return; db.settings.shuffleStudy = true; save(); startQuizlet(qz.deckId); },
+  'qz-save-known': () => {
+    if (!qz || !qz.knownCards.length) return;
+    qz.knownCards.forEach(c => {
+      const d = getDeck(c.deckId);
+      if (d) markWordKnown(d.lang, c.front, c.back, c.reading, c.example, c.exampleRu);
+    });
+    const n = qz.knownCards.length;
+    qz.knownCards = [];
+    if (typeof playSfx === 'function') playSfx('know');
+    toast(`В «Знаю» навсегда добавлено: ${n}`);
+    renderQuizlet();
+  },
   'triage-learn': () => triageDecide(false),
   'triage-know': () => triageDecide(true),
   'triage-finish': () => triageFinish(),
@@ -1077,6 +1586,16 @@ document.addEventListener('keydown', e => {
   if (modalOpen()) { if (e.key === 'Escape') closeModal(); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (currentRoute === 'play') return gameKey(e);
+  if (currentRoute === 'quizlet' && qz) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return qzUndo(); }
+    if (qz.idx >= qz.queue.length) return;
+    if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); actions['qz-flip'](); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); qzDecide(false); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); qzDecide(true); }
+    else if (e.code === 'KeyS') { qzShuffleRemaining(); }
+    else if (e.code === 'KeyR') { const c = qz.queue[qz.idx]; const d = getDeck(c.deckId); if (d) speak(c.front, d.lang); }
+    return;
+  }
   if (currentRoute === 'triage') {
     if (e.key === 'ArrowLeft') triageDecide(false);
     else if (e.key === 'ArrowRight') triageDecide(true);
@@ -1099,6 +1618,8 @@ document.addEventListener('keydown', e => {
     actions.speak();
   } else if (e.code === 'KeyK') {
     markCurrentKnown();
+  } else if (e.code === 'KeyS') {
+    actions['toggle-study-shuffle']();
   }
 });
 
@@ -1148,7 +1669,7 @@ function addTopicDeck(courseId, levelId, topicId, after) {
     save();
     toast(`Добавлена колода: ${words.length} слов`);
   }
-  if (after === 'study') location.hash = `#/study/${deck.id}`;
+  if (after === 'study') openStudyChooser(deck.id);
   else if (after === 'deck') location.hash = `#/deck/${deck.id}`;
   else render();
 }
@@ -1289,7 +1810,7 @@ function viewLibraryLevel(course, levelId) {
         </a>
         <div class="topic-actions">
           ${deck
-            ? `<a class="btn primary small" href="#/study/${deck.id}">▶ Учить</a>
+            ? `<button class="btn primary small" data-act="choose-study" data-id="${deck.id}">▶ Учить</button>
                <a class="btn small" href="#/deck/${deck.id}">🎮 Игры</a>`
             : `<button class="btn primary small" data-act="study-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${t.tid}">▶ Учить</button>
                <button class="btn small" data-act="add-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${t.tid}">+ В колоды</button>`}
@@ -1344,7 +1865,7 @@ function viewLibraryTopic(course, levelId, topicId) {
     </div>
     <div class="btns">
       ${deck
-        ? `<a class="btn primary big" href="#/study/${deck.id}">▶ Учить карточки</a>
+        ? `<button class="btn primary big" data-act="choose-study" data-id="${deck.id}">▶ Учить карточки</button>
            <a class="btn big" href="#/deck/${deck.id}">🎮 Игры и колода</a>`
         : `<button class="btn primary big" data-act="study-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">▶ Учить сразу</button>
            <button class="btn" data-act="play-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">🎮 Игры</button>
@@ -1541,12 +2062,17 @@ function render() {
   const [name, p1, p2, p3] = location.hash.replace(/^#\/?/, '').split('/');
   closeModal();
   stopGame();
+  cleanupSwipe();
+  stopSpeechRec();
   const app = $('#app');
   const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage') ? 'library' : name === 'known' ? 'known' : 'home';
   document.querySelectorAll('[data-nav]').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === activeNav));
 
-  if (name === 'kana' && typeof renderKana === 'function') {
+  if (name === 'quizlet') {
+    currentRoute = 'quizlet';
+    startQuizlet(p1);
+  } else if (name === 'kana' && typeof renderKana === 'function') {
     currentRoute = 'kana';
     renderKana();
   } else if (name === 'triage') {
@@ -1572,7 +2098,7 @@ function render() {
   } else if (name === 'deck' || name === 'study' || name === 'play') {
     if (name === 'study' && (p1 === 'all' || p1 === 'hard')) {
       currentRoute = 'study';
-      session = { deckId: p1, done: 0, undo: null, hardDone: new Set() };
+      session = { deckId: p1, done: 0, undo: null, hardDone: new Set(), shuffled: db.settings.shuffleStudy !== false };
       pickNext(); renderStudy();
     } else {
       const d = getDeck(p1);
@@ -1585,7 +2111,7 @@ function render() {
         app.innerHTML = viewDeck(d); mountDeck(d);
       } else {
         currentRoute = 'study';
-        session = { deckId: p1, done: 0, undo: null };
+        session = { deckId: p1, done: 0, undo: null, shuffled: db.settings.shuffleStudy !== false };
         pickNext(); renderStudy();
       }
     }
@@ -1617,6 +2143,7 @@ function enhanceButtons(root = document) {
 
 window.addEventListener('hashchange', render);
 if (!localStorage.getItem(STORE)) save();
+applyTheme(db.settings.theme);
 render();
 
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
