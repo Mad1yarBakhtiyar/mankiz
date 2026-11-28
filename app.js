@@ -154,8 +154,9 @@ function nextCard(deckId) {
 
 function streak() {
   let n = 0; const d = new Date();
-  if (!db.history[dateKey(d)]?.reviews) d.setDate(d.getDate() - 1);
-  while (db.history[dateKey(d)]?.reviews) { n++; d.setDate(d.getDate() - 1); }
+  const active = x => { const h = db.history[dateKey(x)]; return (h?.reviews || 0) + (h?.games || 0) > 0; };
+  if (!active(d)) d.setDate(d.getDate() - 1);
+  while (active(d)) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 
@@ -174,11 +175,11 @@ function openModal(html, onMount) {
 const closeModal = () => $('#modal').classList.add('hidden');
 const modalOpen = () => !$('#modal').classList.contains('hidden');
 
-function speak(text, lang) {
+function speak(text, lang, rate = 0.9) {
   if (!('speechSynthesis' in window)) return toast('Озвучка не поддерживается браузером');
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang || 'en-US'; u.rate = 0.9;
+  u.lang = lang || 'en-US'; u.rate = rate;
   speechSynthesis.speak(u);
 }
 
@@ -187,7 +188,8 @@ function chart() {
   const days = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    days.push({ k: dateKey(d), label: d.getDate(), v: db.history[dateKey(d)]?.reviews || 0 });
+    const h = db.history[dateKey(d)];
+    days.push({ k: dateKey(d), label: d.getDate(), v: (h?.reviews || 0) + (h?.games || 0) });
   }
   const max = Math.max(1, ...days.map(x => x.v));
   return `<div class="chart panel">${days.map(x => `
@@ -201,7 +203,8 @@ function chart() {
 function viewHome() {
   const items = db.decks.map(d => ({ d, c: deckCounts(d.id) }));
   const dueAll = items.reduce((s, { c }) => s + c.new + c.learn + c.review, 0);
-  const log = db.history[dateKey()] || { reviews: 0, correct: 0 };
+  const h = db.history[dateKey()] || {};
+  const log = { reviews: (h.reviews || 0) + (h.games || 0), correct: (h.correct || 0) + (h.gamesCorrect || 0) };
   const acc = log.reviews ? Math.round((log.correct / log.reviews) * 100) + '%' : '—';
   return `
   <section class="hero">
@@ -229,9 +232,10 @@ function viewHome() {
         </div>
         <div class="deck-actions">
           <a class="btn primary" href="#/study/${d.id}">▶ Учить</a>
-          <a class="btn" href="#/deck/${d.id}">Слова</a>
+          <a class="btn" href="#/deck/${d.id}">🎮 Игры и слова</a>
         </div>
-      </div>`).join('') : '<div class="empty">Пока нет колод — создайте первую!</div>'}
+      </div>`).join('') : ''}
+    <button class="deck-card add-deck" data-act="new-deck"><span>＋</span>Создать свою колоду</button>
   </div>
 
   <h2>Активность за 14 дней</h2>
@@ -268,6 +272,7 @@ function viewDeck(d) {
   return `
   <a href="#/" class="back">← Все колоды</a>
   <div id="deck-head">${deckHead(d)}</div>
+  <div id="deck-modes">${modesGrid(d)}</div>
   <form id="add-form" class="panel add-form" autocomplete="off">
     <h3>Добавить слово</h3>
     <div class="grid2">
@@ -315,6 +320,7 @@ function refreshDeck(deckId) {
   const d = getDeck(deckId);
   if (!d) return;
   $('#deck-head').innerHTML = deckHead(d);
+  $('#deck-modes').innerHTML = modesGrid(d);
   renderCardList(deckId);
 }
 
@@ -337,7 +343,8 @@ function mountDeck(d) {
 }
 
 /* ================== Модалки ================== */
-function deckForm(d = {}) {
+function deckForm(d) {
+  d = d || {};
   return `
   <h2>${d.id ? 'Настройки колоды' : 'Новая колода'}</h2>
   <form id="deck-form">
@@ -348,6 +355,9 @@ function deckForm(d = {}) {
     <label>Направление карточек
       <select name="direction">${DIRS.map(([v, n]) => `<option value="${v}" ${v === (d.direction || 'forward') ? 'selected' : ''}>${n}</option>`).join('')}</select>
     </label>
+    ${d.id ? '' : `<label>Слова сразу (необязательно, по одному на строку)
+      <textarea name="words" style="min-height:130px" placeholder="dog - собака&#10;cat - кошка - I have a cat.&#10;to go - идти"></textarea>
+    </label>`}
     <div class="modal-actions">
       <button type="button" class="btn" data-act="close">Отмена</button>
       <button class="btn primary">${d.id ? 'Сохранить' : 'Создать'}</button>
@@ -365,7 +375,11 @@ function openDeckForm(deck) {
       if (deck) { Object.assign(deck, data); save(); closeModal(); refreshDeck(deck.id); toast('Сохранено'); }
       else {
         const nd = { id: uid(), created: Date.now(), ...data };
-        db.decks.push(nd); save(); closeModal();
+        db.decks.push(nd);
+        const rows = f.words ? parseLines(f.words.value) : [];
+        rows.forEach(([w, t, ex]) => db.cards.push(newCard(nd.id, w, t, ex)));
+        save(); closeModal();
+        toast(rows.length ? `Колода создана, слов: ${rows.length}` : 'Колода создана — добавьте слова');
         location.hash = `#/deck/${nd.id}`;
       }
     };
@@ -643,6 +657,8 @@ const actions = {
   },
 };
 
+Object.assign(actions, gameActions);
+
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
   const el = e.target.closest('[data-act]');
@@ -654,6 +670,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (modalOpen()) { if (e.key === 'Escape') closeModal(); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  if (currentRoute === 'play') return gameKey(e);
   if (currentRoute !== 'study' || !session) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (!session.card) return;
@@ -672,16 +689,20 @@ document.addEventListener('keydown', e => {
 let currentRoute = 'home';
 
 function render() {
-  const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
+  const [name, id, mode] = location.hash.replace(/^#\/?/, '').split('/');
   closeModal();
+  stopGame();
   const app = $('#app');
   document.querySelectorAll('[data-nav]').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === (name === 'settings' ? 'settings' : 'home')));
 
-  if (name === 'deck' || name === 'study') {
+  if (name === 'deck' || name === 'study' || name === 'play') {
     const d = getDeck(id);
     if (!d) { location.hash = '#/'; return; }
-    if (name === 'deck') {
+    if (name === 'play') {
+      currentRoute = 'play';
+      startGame(id, mode);
+    } else if (name === 'deck') {
       currentRoute = 'deck';
       app.innerHTML = viewDeck(d); mountDeck(d);
     } else {
