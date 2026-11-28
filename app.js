@@ -740,7 +740,81 @@ if (typeof MutationObserver !== 'undefined') {
   new MutationObserver(() => enhanceButtons(document)).observe(document.body, { childList: true, subtree: true });
 }
 
+/* ================== Анимация дождя на фоне ================== */
+function initRain() {
+  const canvas = $('#rain-canvas');
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext('2d');
+  let w = 0, h = 0, dpr = 1, drops = [], splashes = [];
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  function makeDrop(randomY) {
+    const z = Math.random(); // глубина: 0 — далеко, 1 — близко
+    return {
+      x: Math.random() * (w + 160) - 80,
+      y: randomY ? Math.random() * h : -Math.random() * 120 - 20,
+      len: 10 + z * 22,
+      speed: 7 + z * 11,
+      wind: -1.2 - z * 1.4,
+      alpha: 0.1 + z * 0.34,
+      width: 0.6 + z * 1.1,
+    };
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.min(180, Math.max(65, Math.floor((w * h) / 11000)));
+    drops = Array.from({ length: count }, () => makeDrop(true));
+  }
+
+  function frame() {
+    if (!document.hidden) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      for (const d of drops) {
+        ctx.strokeStyle = `rgba(147, 213, 255, ${d.alpha})`;
+        ctx.lineWidth = d.width;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x + d.wind * (d.len / d.speed), d.y + d.len);
+        ctx.stroke();
+
+        d.x += d.wind;
+        d.y += d.speed;
+        if (d.y > h) {
+          if (Math.random() < 0.22 && splashes.length < 35) {
+            splashes.push({ x: d.x, y: h - 2, r: 1, maxR: 6 + Math.random() * 8, alpha: d.alpha * 0.9 });
+          }
+          Object.assign(d, makeDrop(false));
+        }
+      }
+      for (let i = splashes.length - 1; i >= 0; i--) {
+        const s = splashes[i];
+        ctx.strokeStyle = `rgba(165, 224, 255, ${s.alpha})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, s.r, s.r * 0.32, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        s.r += 0.65;
+        s.alpha -= 0.025;
+        if (s.alpha <= 0 || s.r > s.maxR) splashes.splice(i, 1);
+      }
+    }
+    if (!reduced) requestAnimationFrame(frame);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  frame();
+}
+
 window.addEventListener('hashchange', render);
 if (!localStorage.getItem(STORE)) save();
 render();
 enhanceButtons(document);
+initRain();
