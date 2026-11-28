@@ -721,6 +721,26 @@ function render() {
   window.scrollTo(0, 0);
 }
 
+/* ================== ArrowButton анимация для всех .btn ================== */
+const MOVE_RIGHT_SVG = '<svg class="ab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8L22 12L18 16"/><path d="M2 12H22"/></svg>';
+
+function enhanceButtons(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('.btn:not(.ab-ready)').forEach(btn => {
+    const html = btn.innerHTML;
+    btn.classList.add('ab-ready');
+    btn.innerHTML =
+      `<span class="ab-overlay" aria-hidden="true">${MOVE_RIGHT_SVG}</span>` +
+      `<span class="ab-label">${html}</span>` +
+      `<span class="ab-spacer" aria-hidden="true">${html.replace(/\sid="[^"]*"/g, '')}</span>`;
+  });
+}
+
+if (typeof MutationObserver !== 'undefined') {
+  new MutationObserver(() => enhanceButtons(document)).observe(document.body, { childList: true, subtree: true });
+}
+
 window.addEventListener('hashchange', render);
 if (!localStorage.getItem(STORE)) save();
 render();
+enhanceButtons(document);
