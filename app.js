@@ -44,6 +44,8 @@ function newCard(deckId, front, back, example = '', reading = '', exampleRu = ''
   };
 }
 
+const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, syncUrl: '', syncKey: '', syncId: '' };
+
 function seed() {
   const id = uid();
   const words = [
@@ -63,8 +65,9 @@ function seed() {
   return {
     decks: [{ id, name: 'English — базовые слова', lang: 'en-US', direction: 'forward', created: Date.now() }],
     cards: words.map(w => newCard(id, ...w)),
-    settings: { newPerDay: 20 },
+    settings: { ...DEFAULT_SETTINGS },
     history: {},
+    known: {},
   };
 }
 
@@ -73,8 +76,9 @@ function load() {
     const raw = localStorage.getItem(STORE) || localStorage.getItem('slovarik-v1');
     const d = JSON.parse(raw);
     if (d && Array.isArray(d.decks) && Array.isArray(d.cards)) {
-      d.settings ||= { newPerDay: 20 };
+      d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
       d.history ||= {};
+      d.known ||= {};
       return d;
     }
   } catch (e) { /* ignore */ }
@@ -87,6 +91,41 @@ const getDeck = id => db.decks.find(d => d.id === id);
 const deckCards = id => db.cards.filter(c => c.deckId === id);
 const dayLog = () => (db.history[dateKey()] ||= { reviews: 0, correct: 0, newSeen: {} });
 const newSeenToday = deckId => db.history[dateKey()]?.newSeen?.[deckId] || 0;
+const hardCards = () => db.cards.filter(c => c.state !== 'known' && (c.lapses > 0 || c.state === 'relearning' || (c.reps > 1 && c.ease < 2.2)));
+const jaRomaji = (reading, front, lang) => {
+  if (lang !== 'ja-JP' || db.settings?.showRomaji === false || typeof kanaToRomaji !== 'function') return '';
+  const src = String(reading || front || '').split('/')[0].trim();
+  const r = kanaToRomaji(src);
+  return r && r !== src ? r : '';
+};
+
+/* ================== Известные слова («Я знаю») ================== */
+const knownKey = (lang, front) => `${lang || 'en-US'}:${String(front || '').trim().toLowerCase()}`;
+const isWordKnown = (lang, front) => Boolean(db.known && db.known[knownKey(lang, front)]);
+const knownList = () => Object.values(db.known || {}).sort((a, b) => (b.at || 0) - (a.at || 0));
+
+function markWordKnown(lang, front, back, reading = '', example = '', exampleRu = '') {
+  db.known ||= {};
+  const key = knownKey(lang, front);
+  db.known[key] = { lang: lang || 'en-US', front: front.trim(), back: (back || '').trim(), reading: (reading || '').trim(), example: (example || '').trim(), exampleRu: (exampleRu || '').trim(), at: Date.now() };
+  db.cards.forEach(c => {
+    const d = getDeck(c.deckId);
+    if (d && knownKey(d.lang, c.front) === key) c.state = 'known';
+  });
+  save();
+}
+
+function unmarkWordKnown(lang, front) {
+  const key = knownKey(lang, front);
+  if (db.known) delete db.known[key];
+  db.cards.forEach(c => {
+    const d = getDeck(c.deckId);
+    if (d && knownKey(d.lang, c.front) === key && c.state === 'known') {
+      Object.assign(c, { state: 'new', ease: 2.5, interval: 0, step: 0, due: 0 });
+    }
+  });
+  save();
+}
 
 /* ================== Интервальные повторения (SM-2 как в Anki) ================== */
 function graduate(c, days, now) {
@@ -111,7 +150,7 @@ function schedule(card, rating, now = Date.now()) {
   } else {
     const relearn = c.state === 'relearning';
     if (c.state === 'new') { c.state = 'learning'; c.step = 0; }
-    if (rating === 1) { c.step = 0; c.due = now + STEPS[0]; }
+    if (rating === 1) { c.lapses = (c.lapses || 0) + 1; c.step = 0; c.due = now + STEPS[0]; }
     else if (rating === 2) { c.due = now + STEPS[c.step] * 1.5; }
     else if (rating === 3) {
       c.step++;
@@ -133,8 +172,9 @@ function deckCounts(deckId) {
     new: Math.min(newLeft, cs.filter(c => c.state === 'new').length),
     learn: cs.filter(c => isLearn(c) && c.due <= now + LEARN_AHEAD).length,
     review: cs.filter(c => c.state === 'review' && c.due <= eod).length,
+    known: cs.filter(c => c.state === 'known').length,
     total: cs.length,
-    mature: cs.filter(c => c.state === 'review').length,
+    mature: cs.filter(c => c.state === 'review' || c.state === 'known').length,
   };
 }
 
@@ -209,15 +249,33 @@ function chart() {
 function viewHome() {
   const items = db.decks.map(d => ({ d, c: deckCounts(d.id) }));
   const dueAll = items.reduce((s, { c }) => s + c.new + c.learn + c.review, 0);
+  const hardN = hardCards().length;
   const h = db.history[dateKey()] || {};
   const log = { reviews: (h.reviews || 0) + (h.games || 0), correct: (h.correct || 0) + (h.gamesCorrect || 0) };
   const acc = log.reviews ? Math.round((log.correct / log.reviews) * 100) + '%' : '—';
+  const goal = db.settings.dailyGoal || 25;
+  const goalPct = Math.min(100, Math.round((log.reviews / goal) * 100));
+  const goalDone = log.reviews >= goal;
   return `
-  <section class="hero">
+  <section class="goal-card ${goalDone ? 'goal-done' : ''}">
+    <div class="goal-head">
+      <div>
+        <div class="goal-title">${goalDone ? '🏆 Дневная цель выполнена!' : '🎯 Цель на сегодня'}</div>
+        <div class="muted"><b>${log.reviews}</b> из <b>${goal}</b> ответов · серия ${streak()} 🔥</div>
+      </div>
+      <div class="goal-actions">
+        ${dueAll ? `<a class="btn primary" href="#/study/all">▶ Повторить всё (${dueAll})</a>` : '<span class="badge review">✓ Всё повторено</span>'}
+        ${hardN ? `<a class="btn" href="#/study/hard">🔥 Сложные (${hardN})</a>` : ''}
+      </div>
+    </div>
+    <div class="goal-bar"><div style="width:${goalPct}%"></div></div>
+  </section>
+
+  <section class="hero" style="margin-top:14px">
     <div class="stat"><b>${dueAll}</b><span>карточек на сегодня</span></div>
-    <div class="stat"><b>${log.reviews}</b><span>ответов сегодня · точность ${acc}</span></div>
+    <div class="stat"><b>${log.reviews}</b><span>ответов сегодня · ${acc}</span></div>
     <div class="stat"><b>${streak()} 🔥</b><span>дней подряд</span></div>
-    <div class="stat"><b>${db.cards.length}</b><span>всего слов</span></div>
+    <a class="stat stat-link" href="#/known"><b>${knownList().length} ✓</b><span>знаю слов →</span></a>
   </section>
 
   ${catalogBanner()}
@@ -258,7 +316,7 @@ function deckHead(d) {
   <div class="row-between">
     <div>
       <h1>${esc(d.name)}</h1>
-      <div class="muted">${langName(d.lang)} · ${dirName(d.direction)} · ${c.total} слов, выучено ${c.mature}</div>
+      <div class="muted">${langName(d.lang)} · ${dirName(d.direction)} · ${c.total} слов${c.known ? ` · знаю ${c.known}` : ''}</div>
     </div>
     <a class="btn primary big" href="#/study/${d.id}">▶ Учить${due ? ` (${due})` : ''}</a>
   </div>
@@ -303,6 +361,7 @@ function viewDeck(d) {
 
 function cardStatus(c) {
   const now = Date.now();
+  if (c.state === 'known') return ['known', 'знаю ✓'];
   if (c.state === 'new') return ['new', 'новое'];
   if (isLearn(c)) return [c.state, 'изучается'];
   return ['review', c.due <= endOfDay() ? 'сегодня' : `через ${fmt(c.due - now)}`];
@@ -317,11 +376,13 @@ function renderCardList(deckId) {
     const [cls, txt] = cardStatus(c);
     const meta = c.reading && c.reading !== c.front ? `<span class="meta-pill">${esc(c.reading)}</span>` : '';
     const ex = c.example ? `<div class="card-ex">${esc(c.example)}${c.exampleRu ? ` <span>— ${esc(c.exampleRu)}</span>` : ''}</div>` : '';
-    return `<div class="card-row">
+    const isK = c.state === 'known';
+    return `<div class="card-row ${isK ? 'is-known' : ''}">
       <div class="front-col"><div class="front">${esc(c.front)} ${meta}</div>${ex}</div>
       <div class="back-t">${esc(c.back)}</div>
       <span class="badge ${cls}">${txt}</span>
-      <div>
+      <div class="card-tools">
+        <button class="icon-btn ${isK ? 'known-on' : ''}" data-act="toggle-card-known" data-id="${c.id}" title="${isK ? 'Вернуть в изучение' : 'Я уже знаю это слово'}">✓</button>
         <button class="icon-btn" data-act="speak-word" data-id="${c.id}" title="Произнести">🔊</button>
         <button class="icon-btn" data-act="edit-card" data-id="${c.id}" title="Изменить">✏️</button>
         <button class="icon-btn" data-act="del-card" data-id="${c.id}" title="Удалить">🗑</button>
@@ -478,25 +539,119 @@ function openEditCard(card) {
   });
 }
 
+/* ================== Свайпы для карточек и отбора ================== */
+let justSwiped = false;
+function attachSwipe(el, opts) {
+  if (!el || !('ontouchstart' in window || navigator.maxTouchPoints > 0)) return;
+  let sx = 0, sy = 0, dx = 0, dy = 0, active = false;
+  const badge = el.querySelector('.swipe-badge');
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('button, a, input')) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    dx = 0; dy = 0; active = true;
+    el.style.transition = 'none';
+  }, { passive: true });
+
+  el.addEventListener('touchmove', e => {
+    if (!active) return;
+    dx = e.touches[0].clientX - sx;
+    dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    const isUp = opts.onUp && dy < -30 && Math.abs(dy) > Math.abs(dx) * 1.15;
+    if (isUp) {
+      el.style.transform = `translate3d(0, ${Math.max(dy, -120)}px, 0)`;
+      if (badge) { badge.textContent = opts.upLabel || '★ Знаю'; badge.className = 'swipe-badge show up'; }
+    } else if (Math.abs(dx) > Math.abs(dy)) {
+      const clamped = Math.max(-150, Math.min(150, dx));
+      el.style.transform = `translate3d(${clamped}px, 0, 0) rotate(${clamped * 0.045}deg)`;
+      if (badge) {
+        if (dx > 28 && opts.onRight) { badge.textContent = opts.rightLabel || '✓ Хорошо'; badge.className = 'swipe-badge show right'; }
+        else if (dx < -28 && opts.onLeft) { badge.textContent = opts.leftLabel || '✕ Снова'; badge.className = 'swipe-badge show left'; }
+        else { badge.className = 'swipe-badge'; }
+      }
+    }
+  }, { passive: true });
+
+  el.addEventListener('touchend', () => {
+    if (!active) return;
+    active = false;
+    el.style.transition = 'transform .2s ease-out';
+    const isUp = opts.onUp && dy < -75 && Math.abs(dy) > Math.abs(dx) * 1.15;
+    const isRight = opts.onRight && dx > 78 && Math.abs(dx) > Math.abs(dy);
+    const isLeft = opts.onLeft && dx < -78 && Math.abs(dx) > Math.abs(dy);
+    if (isUp || isRight || isLeft) {
+      justSwiped = true;
+      setTimeout(() => { justSwiped = false; }, 220);
+      if (isUp) opts.onUp();
+      else if (isRight) opts.onRight();
+      else opts.onLeft();
+    } else {
+      el.style.transform = '';
+      if (badge) badge.className = 'swipe-badge';
+    }
+  }, { passive: true });
+}
+
 /* ================== Режим обучения ================== */
 let session = null;
 
+function studyDeckInfo(deckId) {
+  if (deckId === 'all') return { id: 'all', name: 'Все колоды на сегодня', virtual: true };
+  if (deckId === 'hard') return { id: 'hard', name: 'Сложные слова', virtual: true };
+  return getDeck(deckId);
+}
+
+function studyCounts(deckId) {
+  if (deckId === 'all') {
+    return db.decks.reduce((acc, d) => {
+      const c = deckCounts(d.id);
+      acc.new += c.new; acc.learn += c.learn; acc.review += c.review;
+      return acc;
+    }, { new: 0, learn: 0, review: 0 });
+  }
+  if (deckId === 'hard') {
+    const left = hardCards().filter(c => !session?.hardDone?.has(c.id)).length;
+    return { new: 0, learn: left, review: 0 };
+  }
+  return deckCounts(deckId);
+}
+
 function pickNext() {
-  const d = getDeck(session.deckId);
-  session.card = nextCard(session.deckId);
+  if (session.deckId === 'all') {
+    let found = null;
+    for (const d of db.decks) {
+      const c = nextCard(d.id);
+      if (c) { found = c; break; }
+    }
+    session.card = found;
+  } else if (session.deckId === 'hard') {
+    session.hardDone ||= new Set();
+    const pool = hardCards().filter(c => !session.hardDone.has(c.id)).sort((a, b) => b.lapses - a.lapses || a.ease - b.ease);
+    session.card = pool[0] || null;
+  } else {
+    session.card = nextCard(session.deckId);
+  }
   session.revealed = false;
   session.showReading = false;
-  session.reversed = d.direction === 'reverse' || (d.direction === 'both' && Math.random() < 0.5);
+  const cardDeck = session.card ? getDeck(session.card.deckId) : null;
+  const dir = cardDeck?.direction || 'forward';
+  session.reversed = dir === 'reverse' || (dir === 'both' && Math.random() < 0.5);
+  if (session.card && db.settings.autoSpeak && !session.reversed && cardDeck) {
+    setTimeout(() => session?.card && speak(session.card.front, cardDeck.lang), 180);
+  }
 }
 
 function renderStudy() {
-  const d = getDeck(session.deckId);
-  const c = deckCounts(d.id);
+  const info = studyDeckInfo(session.deckId);
+  if (!info) { location.hash = '#/'; return; }
+  const c = studyCounts(session.deckId);
   const card = session.card;
+  const d = card ? getDeck(card.deckId) : (info.virtual ? null : info);
   const st = card ? (card.state === 'new' ? 'new' : isLearn(card) ? 'learn' : 'review') : '';
+  const backHref = info.virtual ? '#/' : `#/deck/${info.id}`;
   const top = `
   <div class="study-top">
-    <a href="#/deck/${d.id}" class="back">← ${esc(d.name)}</a>
+    <a href="${backHref}" class="back">← ${esc(info.name)}</a>
     <div class="counts">
       <span class="cnt new ${st === 'new' ? 'active' : ''}" title="Новые">${c.new}</span>
       <span class="cnt learn ${st === 'learn' ? 'active' : ''}" title="Изучаются">${c.learn}</span>
@@ -504,13 +659,14 @@ function renderStudy() {
     </div>
     <div class="btns">
       ${session.undo ? '<button class="btn small" data-act="undo">↶ Отменить</button>' : ''}
-      ${card ? '<button class="btn small" data-act="edit-current">✏️ Изменить</button>' : ''}
+      ${card ? '<button class="btn small know-action" data-act="know-current" title="Не изучать это слово (K)">✓ Знаю</button>' : ''}
+      ${card ? '<button class="btn small" data-act="edit-current">✏️</button>' : ''}
     </div>
   </div>`;
 
   if (!card) {
-    const nxt = deckCards(d.id).filter(x => x.state !== 'new').sort(byDue)[0];
-    const hasNew = deckCards(d.id).some(x => x.state === 'new');
+    const nxt = !info.virtual ? deckCards(info.id).filter(x => x.state !== 'new' && x.state !== 'known').sort(byDue)[0] : null;
+    const hasNew = !info.virtual && deckCards(info.id).some(x => x.state === 'new');
     $('#app').innerHTML = top + `
     <div class="panel done">
       <div class="big-emoji">🎉</div>
@@ -519,7 +675,7 @@ function renderStudy() {
       ${nxt ? `<br>Следующее повторение через ${fmt(Math.max(0, nxt.due - Date.now()))}.` : ''}</p>
       <div class="btns">
         <a class="btn" href="#/">К колодам</a>
-        ${hasNew ? '<button class="btn primary" data-act="more-new">+10 новых слов сверх лимита</button>' : `<a class="btn primary" href="#/deck/${d.id}">Добавить слова</a>`}
+        ${hasNew ? '<button class="btn primary" data-act="more-new">+10 новых слов сверх лимита</button>' : (!info.virtual ? `<a class="btn primary" href="#/deck/${info.id}">К колоде</a>` : '<a class="btn primary" href="#/library">Библиотека</a>')}
       </div>
     </div>`;
     enhanceButtons($('#app'));
@@ -533,12 +689,15 @@ function renderStudy() {
   const rates = [[1, 'Снова', 'again'], [2, 'Трудно', 'hard'], [3, 'Хорошо', 'good'], [4, 'Легко', 'easy']];
   const isJa = d.lang === 'ja-JP';
   const hasReading = card.reading && card.reading !== card.front;
-  const frontMeta = !session.reversed && hasReading
+  const rm = jaRomaji(card.reading, card.front, d.lang);
+  const readingHtml = `<div class="fc-reading">${hasReading ? esc(card.reading) : ''}${rm ? ` <span class="romaji">(${esc(rm)})</span>` : ''}</div>`;
+  const frontMeta = !session.reversed && (hasReading || rm)
     ? (isJa
-      ? (session.showReading ? `<div class="fc-reading">${esc(card.reading)}</div>` : '<button class="hint-chip" data-act="toggle-reading">👁 Показать чтение</button>')
+      ? (session.showReading ? readingHtml : '<button class="hint-chip" data-act="toggle-reading">👁 Показать чтение</button>')
       : `<div class="fc-pos">${esc(card.reading)}</div>`)
     : '';
-  const backReading = hasReading && (session.reversed || isJa) ? `<div class="fc-reading">${esc(card.reading)}</div>` : '';
+  const backReading = (hasReading || rm) && (session.reversed || isJa) ? readingHtml : '';
+  const deckTag = info.virtual ? `<div class="fc-deck-tag">${esc(d.name)}</div>` : '';
   const usageBox = card.example ? `
     <div class="usage-box">
       <div class="usage-label">Как использовать</div>
@@ -547,7 +706,9 @@ function renderStudy() {
     </div>` : '';
 
   $('#app').innerHTML = top + `
-  <div class="flashcard" data-act="flip">
+  <div class="flashcard" id="active-fc" data-act="flip">
+    <div class="swipe-badge"></div>
+    ${deckTag}
     <div class="q">${esc(q)} ${session.reversed ? '' : spk}</div>
     ${frontMeta}
     ${session.revealed ? `
@@ -555,7 +716,7 @@ function renderStudy() {
       ${backReading}
       <div class="a">${esc(a)} ${session.reversed ? spk : ''}</div>
       ${usageBox}`
-      : '<div class="hint">Вспомните перевод и нажмите, чтобы проверить</div>'}
+      : '<div class="hint">Нажмите, чтобы проверить · свайп вверх = «Знаю»</div>'}
   </div>
   <div class="answer-bar">
     ${session.revealed
@@ -565,16 +726,26 @@ function renderStudy() {
         </button>`).join('')
       : '<button class="btn primary big" data-act="flip">Показать ответ <kbd>Пробел</kbd></button>'}
   </div>
-  <div class="shortcuts">Пробел — показать / «Хорошо» · 1–4 — оценка · R — озвучить · Ctrl+Z — отменить</div>`;
+  <div class="shortcuts">Пробел — показать / «Хорошо» · 1–4 — оценка · K — знаю слово · R — озвучить · Ctrl+Z — отменить</div>`;
   enhanceButtons($('#app'));
+
+  attachSwipe($('#active-fc'), {
+    onUp: markCurrentKnown,
+    upLabel: '★ Знаю',
+    onRight: session.revealed ? () => answer(3) : null,
+    rightLabel: '✓ Хорошо',
+    onLeft: session.revealed ? () => answer(1) : null,
+    leftLabel: '✕ Снова',
+  });
 }
 
 function reveal() {
-  if (!session?.card || session.revealed) return;
+  if (justSwiped || !session?.card || session.revealed) return;
   session.revealed = true;
+  if (typeof playSfx === 'function') playSfx('flip');
   renderStudy();
-  if (!session.reversed) return;
-  speak(session.card.front, getDeck(session.deckId).lang);
+  const d = getDeck(session.card.deckId);
+  if (session.reversed && d) speak(session.card.front, d.lang);
 }
 
 function answer(r) {
@@ -584,42 +755,146 @@ function answer(r) {
   session.undo = { card: { ...card }, log: JSON.stringify(log), done: session.done };
   if (card.state === 'new') log.newSeen[card.deckId] = (log.newSeen[card.deckId] || 0) + 1;
   log.reviews++;
-  if (r > 1) log.correct++;
+  if (r > 1) { log.correct++; if (typeof playSfx === 'function') playSfx('ok'); }
+  else { if (typeof playSfx === 'function') playSfx('bad'); }
   const i = db.cards.findIndex(x => x.id === card.id);
   db.cards[i] = schedule(card, r);
+  if (session.deckId === 'hard' && r >= 3) { session.hardDone ||= new Set(); session.hardDone.add(card.id); }
   session.done++;
   save(); pickNext(); renderStudy();
+}
+
+function markCurrentKnown() {
+  const card = session?.card;
+  if (!card) return;
+  const d = getDeck(card.deckId);
+  const log = dayLog();
+  session.undo = { card: { ...card }, log: JSON.stringify(log), done: session.done, knownLang: d.lang, wasKnown: isWordKnown(d.lang, card.front) };
+  markWordKnown(d.lang, card.front, card.back, card.reading, card.example, card.exampleRu);
+  if (typeof playSfx === 'function') playSfx('know');
+  toast(`«${card.front}» — в списке «Знаю»`);
+  pickNext(); renderStudy();
 }
 
 function undo() {
   const u = session?.undo;
   if (!u) return;
+  if (u.knownLang && !u.wasKnown) unmarkWordKnown(u.knownLang, u.card.front);
   const i = db.cards.findIndex(x => x.id === u.card.id);
   if (i >= 0) db.cards[i] = u.card;
+  if (session.hardDone) session.hardDone.delete(u.card.id);
   db.history[dateKey()] = JSON.parse(u.log);
   session.done = u.done; session.card = u.card; session.revealed = false; session.undo = null;
-  save(); renderStudy(); toast('Ответ отменён');
+  save(); renderStudy(); toast('Отменено');
 }
 
-/* ================== Настройки ================== */
+/* ================== Настройки и синхронизация ================== */
+function encodeBackup(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return 'MKZ1:' + btoa(bin);
+}
+
+function decodeBackup(str) {
+  const s = String(str || '').trim();
+  const b64 = s.startsWith('MKZ1:') ? s.slice(5) : s;
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function applyImportedData(data) {
+  if (!data || !Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error('bad');
+  data.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  data.history ||= {}; data.known ||= {};
+  db = data; save();
+}
+
+async function cloudPush() {
+  const { syncUrl, syncKey, syncId } = db.settings;
+  if (!syncUrl || !syncKey || !syncId) return toast('Заполните URL, ключ и код синхронизации');
+  try {
+    const cleanUrl = syncUrl.replace(/\/+$/, '');
+    const payload = { ...db, settings: { ...db.settings, syncKey: '' } };
+    const res = await fetch(`${cleanUrl}/rest/v1/mankiz_sync?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        'apikey': syncKey, 'Authorization': `Bearer ${syncKey}`,
+        'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({ id: syncId.trim(), data: payload, updated_at: new Date().toISOString() }),
+    });
+    if (!res.ok) throw new Error(res.status);
+    toast('☁️ Данные сохранены в облако');
+  } catch (e) { toast('Ошибка выгрузки — проверьте настройки Supabase'); }
+}
+
+async function cloudPull() {
+  const { syncUrl, syncKey, syncId } = db.settings;
+  if (!syncUrl || !syncKey || !syncId) return toast('Заполните URL, ключ и код синхронизации');
+  try {
+    const cleanUrl = syncUrl.replace(/\/+$/, '');
+    const res = await fetch(`${cleanUrl}/rest/v1/mankiz_sync?id=eq.${encodeURIComponent(syncId.trim())}&select=data`, {
+      headers: { 'apikey': syncKey, 'Authorization': `Bearer ${syncKey}` },
+    });
+    if (!res.ok) throw new Error(res.status);
+    const rows = await res.json();
+    if (!rows.length || !rows[0].data) return toast('В облаке нет данных для этого кода');
+    if (!confirm('Заменить локальный прогресс данными из облака?')) return;
+    const savedCreds = { syncUrl, syncKey, syncId };
+    applyImportedData(rows[0].data);
+    Object.assign(db.settings, savedCreds); save();
+    toast('☁️ Прогресс загружен из облака');
+    render();
+  } catch (e) { toast('Ошибка загрузки — проверьте настройки Supabase'); }
+}
+
 function viewSettings() {
+  const st = db.settings;
   return `
   <h1>Настройки</h1>
   <div class="settings">
     <section class="panel">
-      <h3>Обучение</h3>
-      <label>Новых слов в день (на колоду)
-        <input type="number" id="new-per-day" min="1" max="500" value="${db.settings.newPerDay}">
-      </label>
+      <h3>Обучение и удобство</h3>
+      <div class="grid2">
+        <label>Новых слов в день (на колоду)
+          <input type="number" id="new-per-day" min="1" max="500" value="${st.newPerDay}">
+        </label>
+        <label>Дневная цель (ответов в день)
+          <input type="number" id="daily-goal" min="5" max="1000" value="${st.dailyGoal || 25}">
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="opt-sound" ${st.sound !== false ? 'checked' : ''}> Звуковые эффекты при ответах</label>
+      <label class="check"><input type="checkbox" id="opt-haptics" ${st.haptics !== false ? 'checked' : ''}> Лёгкая вибрация на телефоне</label>
+      <label class="check"><input type="checkbox" id="opt-autospeak" ${st.autoSpeak ? 'checked' : ''}> Автоозвучка слова при показе карточки</label>
+      <label class="check"><input type="checkbox" id="opt-romaji" ${st.showRomaji !== false ? 'checked' : ''}> Показывать ромадзи рядом с хираганой (японский)</label>
     </section>
+
     <section class="panel">
-      <h3>Резервная копия</h3>
-      <p class="muted">Все данные хранятся в вашем браузере. Сохраните копию, чтобы перенести их на другое устройство.</p>
+      <h3>📱 Быстрый перенос между телефоном и ПК</h3>
+      <p class="muted">Скопируйте код переноса (отправьте себе в «Избранное» в Telegram) или сохраните файл JSON.</p>
       <div class="btns">
-        <button class="btn" data-act="export">💾 Скачать копию (JSON)</button>
-        <button class="btn" data-act="import-json">📂 Загрузить из файла</button>
+        <button class="btn primary" data-act="copy-code">📋 Скопировать код</button>
+        <button class="btn" data-act="paste-code">📥 Вставить код</button>
+        <button class="btn" data-act="export">💾 Скачать JSON</button>
+        <button class="btn" data-act="import-json">📂 Загрузить JSON</button>
       </div>
     </section>
+
+    <section class="panel">
+      <h3>☁️ Облачная синхронизация (Supabase)</h3>
+      <p class="muted">Бесплатная синхронизация между устройствами через ваш проект Supabase. Создайте таблицу: <code>create table mankiz_sync (id text primary key, data jsonb, updated_at timestamptz);</code></p>
+      <label>Project URL<input id="sync-url" placeholder="https://xxxx.supabase.co" value="${esc(st.syncUrl || '')}"></label>
+      <label>Anon Public Key<input id="sync-key" type="password" placeholder="eyJhbGci..." value="${esc(st.syncKey || '')}"></label>
+      <label>Ваш секретный код профиля<input id="sync-id" placeholder="например: madiy-2026" value="${esc(st.syncId || '')}"></label>
+      <div class="btns">
+        <button class="btn primary" data-act="sync-push">⬆ Выгрузить в облако</button>
+        <button class="btn" data-act="sync-pull">⬇ Загрузить из облака</button>
+      </div>
+    </section>
+
     <section class="panel">
       <h3>Опасная зона</h3>
       <button class="btn danger" data-act="reset-all">Удалить все данные</button>
@@ -632,6 +907,19 @@ function mountSettings() {
     const v = Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 20));
     db.settings.newPerDay = v; e.target.value = v; save(); toast('Сохранено');
   };
+  $('#daily-goal').onchange = e => {
+    const v = Math.max(5, Math.min(1000, parseInt(e.target.value, 10) || 25));
+    db.settings.dailyGoal = v; e.target.value = v; save(); toast('Сохранено');
+  };
+  $('#opt-sound').onchange = e => { db.settings.sound = e.target.checked; save(); if (e.target.checked && typeof playSfx === 'function') playSfx('ok'); };
+  $('#opt-haptics').onchange = e => { db.settings.haptics = e.target.checked; save(); };
+  $('#opt-autospeak').onchange = e => { db.settings.autoSpeak = e.target.checked; save(); };
+  $('#opt-romaji').onchange = e => { db.settings.showRomaji = e.target.checked; save(); };
+  ['sync-url:syncUrl', 'sync-key:syncKey', 'sync-id:syncId'].forEach(pair => {
+    const [id, key] = pair.split(':');
+    const inp = $('#' + id);
+    if (inp) inp.onchange = e => { db.settings[key] = e.target.value.trim(); save(); };
+  });
 }
 
 $('#file-input').onchange = e => {
@@ -643,7 +931,7 @@ $('#file-input').onchange = e => {
       const data = JSON.parse(reader.result);
       if (!Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error();
       if (!confirm(`Заменить текущие данные? В файле: колод ${data.decks.length}, слов ${data.cards.length}.`)) return;
-      data.settings ||= { newPerDay: 20 }; data.history ||= {};
+      data.settings ||= { newPerDay: 20 }; data.history ||= {}; data.known ||= {};
       db = data; save(); toast('Данные загружены'); location.hash = '#/';
       render();
     } catch { toast('Неверный файл'); }
@@ -676,6 +964,45 @@ const actions = {
     const c = db.cards.find(x => x.id === el.dataset.id);
     speak(c.front, getDeck(c.deckId).lang);
   },
+  'toggle-card-known': el => {
+    const c = db.cards.find(x => x.id === el.dataset.id);
+    if (!c) return;
+    const d = getDeck(c.deckId);
+    if (c.state === 'known') {
+      unmarkWordKnown(d.lang, c.front);
+      toast(`«${c.front}» возвращено в изучение`);
+    } else {
+      markWordKnown(d.lang, c.front, c.back, c.reading, c.example, c.exampleRu);
+      toast(`«${c.front}» — в списке «Знаю»`);
+    }
+    refreshDeck(c.deckId);
+  },
+  'know-current': markCurrentKnown,
+  'toggle-lib-known': el => {
+    const { lang, word, ru, reading, ex, exru } = el.dataset;
+    if (isWordKnown(lang, word)) {
+      unmarkWordKnown(lang, word);
+      el.classList.remove('active');
+      el.closest('.lib-word-card')?.classList.remove('is-known');
+      toast(`«${word}» возвращено в изучение`);
+    } else {
+      markWordKnown(lang, word, ru, reading, ex, exru);
+      el.classList.add('active');
+      el.closest('.lib-word-card')?.classList.add('is-known');
+      toast(`«${word}» — в списке «Знаю»`);
+    }
+  },
+  'unmark-known': el => {
+    const { lang, word } = el.dataset;
+    unmarkWordKnown(lang, word);
+    toast(`«${word}» возвращено в изучение`);
+    if (currentRoute === 'known') renderKnownList();
+  },
+  'known-filter': el => {
+    knownLangFilter = el.dataset.lang || 'all';
+    document.querySelectorAll('.known-tab').forEach(b => b.classList.toggle('active', b.dataset.lang === knownLangFilter));
+    renderKnownList();
+  },
   'flip': () => (session?.revealed ? null : reveal()),
   'toggle-reading': () => { if (!session) return; session.showReading = !session.showReading; renderStudy(); },
   'speak-text': el => speak(el.dataset.t, el.dataset.lang),
@@ -683,7 +1010,7 @@ const actions = {
   'study-topic': el => addTopicDeck(el.dataset.course, el.dataset.level, el.dataset.topic, 'study'),
   'play-topic': el => addTopicDeck(el.dataset.course, el.dataset.level, el.dataset.topic, 'deck'),
   'rate': el => answer(+el.dataset.r),
-  'speak': () => speak(session.card.front, getDeck(session.deckId).lang),
+  'speak': () => session?.card && speak(session.card.front, getDeck(session.card.deckId).lang),
   'undo': undo,
   'edit-current': () => openEditCard(db.cards.find(c => c.id === session.card.id)),
   'more-new': () => {
@@ -691,6 +1018,37 @@ const actions = {
     log.newSeen[session.deckId] = (log.newSeen[session.deckId] || 0) - 10;
     save(); pickNext(); renderStudy();
   },
+  'triage-learn': () => triageDecide(false),
+  'triage-know': () => triageDecide(true),
+  'triage-finish': () => triageFinish(),
+  'copy-code': () => {
+    const code = encodeBackup(db);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(() => toast('Код скопирован в буфер!'), () => openModal(`<h2>Код переноса</h2><textarea readonly>${code}</textarea><div class="modal-actions"><button class="btn primary" data-act="close">Закрыть</button></div>`));
+    } else {
+      openModal(`<h2>Код переноса</h2><textarea readonly>${code}</textarea><div class="modal-actions"><button class="btn primary" data-act="close">Закрыть</button></div>`);
+    }
+  },
+  'paste-code': () => {
+    openModal(`
+      <h2>Вставить код переноса</h2>
+      <p class="muted">Вставьте код, скопированный с другого устройства:</p>
+      <textarea id="code-inp" placeholder="MKZ1:..."></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-act="close">Отмена</button>
+        <button type="button" class="btn primary" id="code-go">Загрузить</button>
+      </div>`, box => {
+      $('#code-go', box).onclick = () => {
+        try {
+          const data = decodeBackup($('#code-inp', box).value);
+          if (!confirm(`Заменить текущие данные? Колод: ${data.decks.length}, слов: ${data.cards.length}.`)) return;
+          applyImportedData(data); closeModal(); toast('Данные перенесены!'); location.hash = '#/'; render();
+        } catch { toast('Неверный код переноса'); }
+      };
+    });
+  },
+  'sync-push': cloudPush,
+  'sync-pull': cloudPull,
   'export': () => {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -705,7 +1063,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions);
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -719,6 +1077,15 @@ document.addEventListener('keydown', e => {
   if (modalOpen()) { if (e.key === 'Escape') closeModal(); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (currentRoute === 'play') return gameKey(e);
+  if (currentRoute === 'triage') {
+    if (e.key === 'ArrowLeft') triageDecide(false);
+    else if (e.key === 'ArrowRight') triageDecide(true);
+    return;
+  }
+  if (currentRoute === 'kana' && typeof kanaState !== 'undefined' && kanaState.mode === 'quiz') {
+    if (/^[1-4]$/.test(e.key)) kanaActions['kana-pick']({ dataset: { i: String(+e.key - 1) } });
+    return;
+  }
   if (currentRoute !== 'study' || !session) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (!session.card) return;
@@ -730,6 +1097,8 @@ document.addEventListener('keydown', e => {
     answer(+e.key);
   } else if (e.code === 'KeyR') {
     actions.speak();
+  } else if (e.code === 'KeyK') {
+    markCurrentKnown();
   }
 });
 
@@ -755,6 +1124,7 @@ function catalogBanner() {
     <div class="btns">
       <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 3000</a>
       <a class="btn" href="#/library/jlpt-n5">🇯🇵 JLPT N5</a>
+      <a class="btn" href="#/kana">あ Кана</a>
     </div>
   </section>`;
 }
@@ -771,7 +1141,9 @@ function addTopicDeck(courseId, levelId, topicId, after) {
     deck = { id: uid(), name: deckName, lang: course.lang, direction: 'forward', sourceKey: topicSourceKey(courseId, levelId, topicId), created: Date.now() };
     db.decks.push(deck);
     words.forEach(([word, meta, , , ru, ex, exRu]) => {
-      db.cards.push(newCard(deck.id, word, ru, ex, meta, exRu));
+      const card = newCard(deck.id, word, ru, ex, meta, exRu);
+      if (isWordKnown(course.lang, word)) card.state = 'known';
+      db.cards.push(card);
     });
     save();
     toast(`Добавлена колода: ${words.length} слов`);
@@ -806,6 +1178,15 @@ function viewLibraryRoot() {
       </a>`;
     }).join('')}
   </div>
+
+  <a class="kana-banner" href="#/kana">
+    <div>
+      <div class="lib-pill">🇯🇵 Японские азбуки</div>
+      <h3>Тренажёр Хираганы и Катаканы</h3>
+      <p class="muted">Интерактивные таблицы с озвучкой каждого знака и тест на запоминание.</p>
+    </div>
+    <span class="btn primary">Открыть</span>
+  </a>
 
   <div class="panel lib-search-box">
     <h3>🔍 Быстрый поиск по всей библиотеке</h3>
@@ -890,7 +1271,7 @@ function viewLibraryLevel(course, levelId) {
     </div>
     ${course.levels.length > 1 ? `<div class="lvl-switch">${course.levels.map(l =>
       `<a class="lvl-tab ${l.id === levelId ? 'active' : ''}" href="#/library/${course.id}/${l.id}">${esc(l.id)}</a>`
-    ).join('')}</div>` : ''}
+    ).join('')}</div>` : '<a class="btn" href="#/kana">あ Тренажёр каны</a>'}
   </div>
   <div class="lib-topics">
     ${topicEntries.map(t => {
@@ -921,16 +1302,25 @@ function viewLibraryLevel(course, levelId) {
 function renderLibWordRow(w, lang, badgeText = '') {
   const [word, meta, , , ru, ex, exRu] = w;
   const showMeta = meta && meta !== word;
+  const rm = jaRomaji(meta, word, lang);
+  const known = isWordKnown(lang, word);
   return `
-  <div class="lib-word-card">
+  <div class="lib-word-card ${known ? 'is-known' : ''}">
     <div class="lib-word-head">
       <div class="lib-word-main">
         <span class="lib-w">${esc(word)}</span>
         ${showMeta ? `<span class="meta-pill">${esc(meta)}</span>` : ''}
+        ${rm ? `<span class="romaji">(${esc(rm)})</span>` : ''}
         ${badgeText ? `<span class="badge">${esc(badgeText)}</span>` : ''}
         <button class="icon-btn" data-act="speak-text" data-t="${esc(word)}" data-lang="${esc(lang)}" title="Произнести слово">🔊</button>
       </div>
-      <div class="lib-ru">${esc(ru)}</div>
+      <div class="lib-word-right">
+        <div class="lib-ru">${esc(ru)}</div>
+        <button class="know-btn ${known ? 'active' : ''}" data-act="toggle-lib-known"
+          data-lang="${esc(lang)}" data-word="${esc(word)}" data-ru="${esc(ru)}"
+          data-reading="${esc(meta || '')}" data-ex="${esc(ex || '')}" data-exru="${esc(exRu || '')}"
+          title="Отметить «Я знаю это слово»">✓ Знаю</button>
+      </div>
     </div>
     ${ex ? `
     <div class="lib-usage">
@@ -959,6 +1349,7 @@ function viewLibraryTopic(course, levelId, topicId) {
         : `<button class="btn primary big" data-act="study-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">▶ Учить сразу</button>
            <button class="btn" data-act="play-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">🎮 Игры</button>
            <button class="btn" data-act="add-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">+ В мои колоды</button>`}
+      <a class="btn" href="#/triage/${course.id}/${levelId}/${topicId}">⚡ Быстрый отбор</a>
     </div>
   </div>
   <div class="row-between" style="margin-top:22px">
@@ -983,6 +1374,166 @@ function mountLibraryTopic(course, levelId, topicId) {
   draw();
 }
 
+/* ================== Страница «Знаю» ================== */
+let knownLangFilter = 'all';
+
+function viewKnown() {
+  const all = knownList();
+  const langs = [...new Set(all.map(x => x.lang))];
+  if (knownLangFilter !== 'all' && !langs.includes(knownLangFilter)) knownLangFilter = 'all';
+  return `
+  <div class="row-between">
+    <div>
+      <h1>Слова, которые я знаю</h1>
+      <div class="muted" id="known-subtitle">Всего отмечено: ${all.length} · они не попадаются в карточках и играх</div>
+    </div>
+    <a class="btn" href="#/library">📚 В библиотеку</a>
+  </div>
+  ${all.length ? `
+  <div class="row-between known-toolbar">
+    <div class="lvl-switch">
+      <button class="lvl-tab known-tab ${knownLangFilter === 'all' ? 'active' : ''}" data-act="known-filter" data-lang="all">Все (${all.length})</button>
+      ${langs.map(l => {
+        const cnt = all.filter(x => x.lang === l).length;
+        return `<button class="lvl-tab known-tab ${knownLangFilter === l ? 'active' : ''}" data-act="known-filter" data-lang="${esc(l)}">${esc(langName(l))} (${cnt})</button>`;
+      }).join('')}
+    </div>
+    <input id="known-search" placeholder="🔍 Поиск среди изученных…" style="max-width:280px">
+  </div>
+  <div id="known-list" class="lib-word-list"></div>`
+  : `<div class="panel done" style="margin-top:20px">
+      <div class="big-emoji">✨</div>
+      <h2>Список пока пуст</h2>
+      <p class="muted">Нажимайте <b>«✓ Знаю»</b> на карточках, в колоде или в библиотеке — слово попадёт сюда и больше не будет тратить ваше время.</p>
+      <div class="btns"><a class="btn primary" href="#/library">Открыть библиотеку</a></div>
+    </div>`}`;
+}
+
+function renderKnownList() {
+  const all = knownList();
+  const sub = $('#known-subtitle');
+  if (sub) sub.textContent = `Всего отмечено: ${all.length} · они не попадаются в карточках и играх`;
+  const box = $('#known-list');
+  if (!box) return;
+  if (!all.length) { render(); return; }
+  const q = ($('#known-search')?.value || '').trim().toLowerCase();
+  const list = all.filter(x =>
+    (knownLangFilter === 'all' || x.lang === knownLangFilter) &&
+    (!q || x.front.toLowerCase().includes(q) || x.back.toLowerCase().includes(q) || (x.reading || '').toLowerCase().includes(q))
+  );
+  box.innerHTML = list.length ? list.map(x => {
+    const showMeta = x.reading && x.reading !== x.front;
+    return `
+    <div class="lib-word-card is-known">
+      <div class="lib-word-head">
+        <div class="lib-word-main">
+          <span class="lib-w">${esc(x.front)}</span>
+          ${showMeta ? `<span class="meta-pill">${esc(x.reading)}</span>` : ''}
+          <span class="badge">${esc(langName(x.lang))}</span>
+          <button class="icon-btn" data-act="speak-text" data-t="${esc(x.front)}" data-lang="${esc(x.lang)}" title="Произнести">🔊</button>
+        </div>
+        <div class="lib-word-right">
+          <div class="lib-ru">${esc(x.back)}</div>
+          <button class="know-btn undo-know" data-act="unmark-known" data-lang="${esc(x.lang)}" data-word="${esc(x.front)}" title="Вернуть слово в изучение">↩ Учить снова</button>
+        </div>
+      </div>
+      ${x.example ? `
+      <div class="lib-usage">
+        <div class="lib-ex">${esc(x.example)} <button class="icon-btn" data-act="speak-text" data-t="${esc(x.example)}" data-lang="${esc(x.lang)}" title="Озвучить пример">🔊</button></div>
+        ${x.exampleRu ? `<div class="lib-ex-ru">${esc(x.exampleRu)}</div>` : ''}
+      </div>` : ''}
+    </div>`;
+  }).join('') : '<div class="empty">Ничего не найдено</div>';
+}
+
+function mountKnown() {
+  const inp = $('#known-search');
+  if (inp) inp.oninput = renderKnownList;
+  renderKnownList();
+}
+
+/* ================== Быстрая сортировка темы (Triage) ================== */
+let triage = null;
+
+function startTriage(courseId, levelId, topicId) {
+  const course = findCourse(courseId);
+  const tInfo = course?.topics?.[topicId];
+  if (!course || !tInfo) { location.hash = '#/library'; return; }
+  const words = course.words.filter(w => w[2] === levelId && w[3] === topicId && !isWordKnown(course.lang, w[0]));
+  triage = { course, levelId, topicId, tInfo, words, i: 0, learned: 0, known: 0 };
+  renderTriage();
+}
+
+function triageDecide(know) {
+  if (!triage || triage.i >= triage.words.length) return;
+  const w = triage.words[triage.i];
+  if (know) {
+    markWordKnown(triage.course.lang, w[0], w[4], w[1], w[5], w[6]);
+    triage.known++;
+    if (typeof playSfx === 'function') playSfx('know');
+  } else {
+    triage.learned++;
+    if (typeof playSfx === 'function') playSfx('flip');
+  }
+  triage.i++;
+  renderTriage();
+}
+
+function triageFinish() {
+  if (!triage) return;
+  addTopicDeck(triage.course.id, triage.levelId, triage.topicId, 'deck');
+}
+
+function renderTriage() {
+  const app = $('#app');
+  if (!triage || !app) return;
+  const { course, levelId, topicId, tInfo, words, i, learned, known } = triage;
+  const back = `#/library/${course.id}/${levelId}/${topicId}`;
+  if (i >= words.length) {
+    app.innerHTML = `
+    <a href="${back}" class="back">← ${esc(tInfo[1])}</a>
+    <div class="panel done">
+      <div class="big-emoji">⚡</div>
+      <h2>Отбор завершён!</h2>
+      <p class="muted">Отмечено «Знаю»: <b>${known}</b> · На изучение: <b>${learned}</b></p>
+      <div class="btns">
+        <button class="btn primary big" data-act="triage-finish">▶ Перейти к колоде и играм</button>
+        <a class="btn" href="${back}">Назад к теме</a>
+      </div>
+    </div>`;
+    enhanceButtons(app);
+    return;
+  }
+  const w = words[i];
+  const rm = jaRomaji(w[1], w[0], course.lang);
+  const pct = (i / words.length) * 100;
+  app.innerHTML = `
+  <div class="study-top">
+    <a href="${back}" class="back">← ${esc(tInfo[1])}</a>
+    <div class="game-title">⚡ Быстрый отбор</div>
+    <div class="muted">${i + 1} / ${words.length} · ✓ ${known}</div>
+  </div>
+  <div class="g-progress"><div style="width:${pct}%"></div></div>
+  <div class="flashcard game-card" id="triage-card">
+    <div class="swipe-badge"></div>
+    <div class="q">${esc(w[0])} <button class="icon-btn" data-act="speak-text" data-t="${esc(w[0])}" data-lang="${esc(course.lang)}">🔊</button></div>
+    ${w[1] && w[1] !== w[0] ? `<div class="fc-reading">${esc(w[1])}${rm ? ` <span class="romaji">(${esc(rm)})</span>` : ''}</div>` : ''}
+    <hr>
+    <div class="a">${esc(w[4])}</div>
+    ${w[5] ? `<div class="ex">${esc(w[5])}${w[6] ? `<br><span class="muted">${esc(w[6])}</span>` : ''}</div>` : ''}
+  </div>
+  <div class="answer-bar">
+    <button class="tf-btn no" data-act="triage-learn">📚 Учить <kbd>←</kbd></button>
+    <button class="tf-btn yes" data-act="triage-know">✓ Знаю <kbd>→</kbd></button>
+  </div>
+  <div class="shortcuts">Свайп влево / ← — Учить · Свайп вправо / → — Знаю</div>`;
+  enhanceButtons(app);
+  attachSwipe($('#triage-card'), {
+    onLeft: () => triageDecide(false), leftLabel: '📚 Учить',
+    onRight: () => triageDecide(true), rightLabel: '✓ Знаю',
+  });
+}
+
 /* ================== Роутер ================== */
 let currentRoute = 'home';
 
@@ -991,11 +1542,20 @@ function render() {
   closeModal();
   stopGame();
   const app = $('#app');
-  const activeNav = name === 'settings' ? 'settings' : name === 'library' ? 'library' : 'home';
+  const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage') ? 'library' : name === 'known' ? 'known' : 'home';
   document.querySelectorAll('[data-nav]').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === activeNav));
 
-  if (name === 'library') {
+  if (name === 'kana' && typeof renderKana === 'function') {
+    currentRoute = 'kana';
+    renderKana();
+  } else if (name === 'triage') {
+    currentRoute = 'triage';
+    startTriage(p1, p2, p3);
+  } else if (name === 'known') {
+    currentRoute = 'known';
+    app.innerHTML = viewKnown(); mountKnown();
+  } else if (name === 'library') {
     currentRoute = 'library';
     const course = p1 ? findCourse(p1) : null;
     if (!course) {
@@ -1010,18 +1570,24 @@ function render() {
       app.innerHTML = viewLibraryCourse(course);
     }
   } else if (name === 'deck' || name === 'study' || name === 'play') {
-    const d = getDeck(p1);
-    if (!d) { location.hash = '#/'; return; }
-    if (name === 'play') {
-      currentRoute = 'play';
-      startGame(p1, p2);
-    } else if (name === 'deck') {
-      currentRoute = 'deck';
-      app.innerHTML = viewDeck(d); mountDeck(d);
-    } else {
+    if (name === 'study' && (p1 === 'all' || p1 === 'hard')) {
       currentRoute = 'study';
-      session = { deckId: p1, done: 0, undo: null };
+      session = { deckId: p1, done: 0, undo: null, hardDone: new Set() };
       pickNext(); renderStudy();
+    } else {
+      const d = getDeck(p1);
+      if (!d) { location.hash = '#/'; return; }
+      if (name === 'play') {
+        currentRoute = 'play';
+        startGame(p1, p2);
+      } else if (name === 'deck') {
+        currentRoute = 'deck';
+        app.innerHTML = viewDeck(d); mountDeck(d);
+      } else {
+        currentRoute = 'study';
+        session = { deckId: p1, done: 0, undo: null };
+        pickNext(); renderStudy();
+      }
     }
   } else if (name === 'settings') {
     currentRoute = 'settings';
@@ -1052,3 +1618,7 @@ function enhanceButtons(root = document) {
 window.addEventListener('hashchange', render);
 if (!localStorage.getItem(STORE)) save();
 render();
+
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

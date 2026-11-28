@@ -2,9 +2,15 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0B0D">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>MankiZ — карточки и игры для изучения слов</title>
-  <meta name="description" content="MankiZ — учите иностранные слова с помощью карточек, интервальных повторений и мини-игр.">
+  <meta name="description" content="MankiZ — учите иностранные слова с помощью карточек, интервальных повторений, Oxford 3000, JLPT N5 и 11 мини-игр.">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,9 +20,10 @@
         <span class="logo-badge">M</span>
         <span class="logo-text">Manki<b>Z</b></span>
       </a>
-      <nav>
+      <nav class="top-nav">
         <a href="#/" data-nav="home">Колоды</a>
         <a href="#/library" data-nav="library">Библиотека</a>
+        <a href="#/known" data-nav="known">Знаю</a>
         <a href="#/settings" data-nav="settings">Настройки</a>
       </nav>
     </div>
@@ -24,10 +31,18 @@
 
   <main id="app"></main>
 
+  <nav class="mobile-nav" aria-label="Навигация">
+    <a href="#/" data-nav="home"><i>🗂</i><span>Колоды</span></a>
+    <a href="#/library" data-nav="library"><i>📚</i><span>Курсы</span></a>
+    <a href="#/known" data-nav="known"><i>✓</i><span>Знаю</span></a>
+    <a href="#/settings" data-nav="settings"><i>⚙</i><span>Ещё</span></a>
+  </nav>
+
   <div id="modal" class="modal hidden"><div class="modal-box" id="modal-box"></div></div>
   <div id="toast" class="toast"></div>
   <input type="file" id="file-input" accept=".json,application/json" hidden>
 
+  <script src="kana.js"></script>
   <script src="data-oxford.js"></script>
   <script src="data-jlpt-n5.js"></script>
   <script src="games.js"></script>
