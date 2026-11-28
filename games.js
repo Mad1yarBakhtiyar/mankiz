@@ -1,8 +1,9 @@
 'use strict';
-/* ================== Игровые режимы (11 игр + карточки) ================== */
+/* ================== Игровые режимы (13 игр + карточки) ================== */
 const MODES = [
   { id: 'cards', icon: '🃏', name: 'Карточки Anki', desc: 'Интервальные повторения по расписанию', min: 1 },
   { id: 'quizlet', icon: '⚡', name: 'Быстрый (Quizlet)', desc: 'Свайп вправо = Знаю, влево = Повторить', min: 1 },
+  { id: 'sentence', icon: '🧱', name: 'Собери фразу', desc: 'Снизу фраза на русском — соберите на английском или японском', min: 1 },
   { id: 'quiz', icon: '✅', name: 'Выбор ответа', desc: 'Выберите перевод из 4 вариантов', min: 4 },
   { id: 'cloze', icon: '📝', name: 'Заполни пропуск', desc: 'Вставьте слово в живой пример', min: 4 },
   { id: 'match', icon: '🧩', name: 'Найди пары', desc: 'Соедините слова с переводами на время', min: 3 },
@@ -88,6 +89,7 @@ function modeReady(d, m) {
   const act = activeDeckCards(d.id).length;
   const tot = deckCards(d.id).length;
   if (m.id === 'cloze') return activeDeckCards(d.id).some(c => c.example) && tot >= 4;
+  if (m.id === 'sentence') return activeDeckCards(d.id).some(c => c.example && c.exampleRu);
   if (m.id === 'quiz' || m.id === 'sprint' || m.id === 'survival') return act >= 1 && tot >= 4;
   if (m.id === 'tf') return act >= 1 && tot >= 2;
   return act >= m.min;
@@ -100,7 +102,11 @@ function modesGrid(d) {
     const href = m.id === 'cards' ? `#/study/${d.id}` : m.id === 'quizlet' ? `#/quizlet/${d.id}` : `#/play/${d.id}/${m.id}`;
     const best = bestText(d.id, m.id);
     const inner = `<div class="mode-icon">${m.icon}</div><b>${m.name}</b>`;
-    const needTxt = m.id === 'cloze' ? 'Нужны слова с примерами (от 4 слов)' : `Нужно от ${m.min} неизученных слов`;
+    const needTxt = m.id === 'cloze'
+      ? 'Нужны слова с примерами (от 4 слов)'
+      : m.id === 'sentence'
+        ? 'Нужны слова с примерами и переводом на русский'
+        : `Нужно от ${m.min} неизученных слов`;
     return modeReady(d, m)
       ? `<a class="mode-card" href="${href}">${inner}<span>${m.desc}</span>${best ? `<em>🏅 ${best}</em>` : ''}</a>`
       : `<div class="mode-card disabled">${inner}<span>${needTxt}</span></div>`;
@@ -131,6 +137,7 @@ function startGame(deckId, mode, words) {
   let list;
   if (words) list = shuffle(words);
   else if (mode === 'cloze') list = shuffle(pickWords(deckId, ROUND, c => Boolean(c.example)));
+  else if (mode === 'sentence') list = shuffle(pickWords(deckId, ROUND, c => Boolean(c.example && c.exampleRu)));
   else if (mode === 'match' || mode === 'memory') list = shuffle(pickWords(deckId, 6));
   else if (mode === 'hangman') list = shuffle(pickWords(deckId, 8));
   else list = shuffle(pickWords(deckId, ROUND));
@@ -284,11 +291,66 @@ function setupHangman(card) {
   return { card, target, isLatin, keys, guessed: new Set(), mistakes: 0, maxMistakes: 6, result: null };
 }
 
+/* ---------- Утилита разбиения фраз для «Собери фразу» ---------- */
+function splitSentenceTokens(text, lang) {
+  const clean = String(text || '').trim().replace(/[.!?。？！]+$/g, '').trim();
+  if (!clean) return [];
+  if (lang === 'ja-JP' || lang === 'zh-CN') {
+    if (/\s/.test(clean)) {
+      const sp = clean.split(/\s+/).filter(Boolean);
+      if (sp.length >= 2) return sp;
+    }
+    const raw = [];
+    let cur = '';
+    const chars = [...clean];
+    const breakers = new Set(['は', 'が', 'を', 'に', 'で', 'へ', 'と', 'も', 'の', 'か', 'ね', 'よ', '、']);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      cur += ch;
+      const next = chars[i + 1] || '';
+      if (ch === '、') {
+        raw.push(cur); cur = '';
+      } else if (breakers.has(ch) && cur.length >= 2 && next && !breakers.has(next) && next !== 'す' && next !== 'し' && next !== 'い') {
+        raw.push(cur); cur = '';
+      } else if (cur.length >= 5 && i < chars.length - 2) {
+        raw.push(cur); cur = '';
+      }
+    }
+    if (cur) raw.push(cur);
+    // Склеиваем слишком короткий хвост, если получилось > 1 блока
+    if (raw.length > 1 && raw[raw.length - 1].length === 1) {
+      raw[raw.length - 2] += raw.pop();
+    }
+    // Если фраза короткая и не разбилась — делим примерно по 2-3 символа
+    if (raw.length < 2 && chars.length >= 4) {
+      const step = Math.max(2, Math.ceil(chars.length / 4));
+      const out = [];
+      for (let i = 0; i < chars.length; i += step) out.push(chars.slice(i, i + step).join(''));
+      return out;
+    }
+    return raw;
+  }
+  return clean.split(/\s+/).filter(Boolean);
+}
+
+function setupSentence(card) {
+  const lang = gLang();
+  const tokens = splitSentenceTokens(card.example, lang);
+  let order = shuffle(tokens.map((_, i) => i));
+  for (let t = 0; t < 10 && tokens.length > 1 && order.every((v, i) => tokens[v] === tokens[i]); t++) order = shuffle(order);
+  return {
+    card, lang, tokens,
+    bank: order.map(i => tokens[i]),
+    picked: [], result: null, shake: false,
+  };
+}
+
 function setupQ() {
   const card = game.words[game.i];
   const d = getDeck(game.deckId);
   if (game.mode === 'cloze') { game.s = setupCloze(card); return; }
   if (game.mode === 'hangman') { game.s = setupHangman(card); return; }
+  if (game.mode === 'sentence') { game.s = setupSentence(card); return; }
 
   const s = { card, result: null };
   if (game.mode === 'quiz') {
@@ -599,6 +661,112 @@ function speakGameView() {
   </div>`;
 }
 
+function sentenceView() {
+  const s = game.s, c = s.card;
+  const isJa = s.lang === 'ja-JP';
+  const builtChips = s.picked.length
+    ? s.picked.map((bi, pos) => `<button class="sb-chip placed" data-act="g-sb-unpick" data-pos="${pos}" ${s.result ? 'disabled' : ''}>${esc(s.bank[bi])}</button>`).join('')
+    : '<span class="sb-placeholder">Нажимайте на блоки ниже, чтобы собрать фразу…</span>';
+  const bankChips = s.bank.map((tok, i) => {
+    const used = s.picked.includes(i);
+    return `<button class="sb-chip ${used ? 'used' : ''}" data-act="g-sb-pick" data-i="${i}" ${used || s.result ? 'disabled' : ''}>${esc(tok)}</button>`;
+  }).join('');
+  let res = '';
+  if (s.result === 'ok') {
+    res = `<div class="g-result correct">✅ Отлично! <b>${esc(c.example)}</b> ${spk(c.example)}</div>`;
+  } else if (s.result === 'wrong') {
+    res = `<div class="g-result wrong">Правильно: <b>${esc(c.example)}</b> ${spk(c.example)}</div>`;
+  } else if (s.shake) {
+    res = '<div class="g-result wrong">Порядок слов другой — нажмите на блок сверху, чтобы убрать его, или воспользуйтесь подсказкой</div>';
+  }
+  return `
+  <div class="flashcard game-card sb-card">
+    <div class="muted">Соберите фразу на ${isJa ? 'японском' : esc(langName(s.lang).toLowerCase())}</div>
+    <div class="sb-answer ${s.result || ''} ${s.shake ? 'shake' : ''}">${builtChips}</div>
+    ${res}
+    <div class="sb-ru-box">
+      <div class="sb-ru-label">🇷🇺 Переведите эту фразу:</div>
+      <div class="sb-ru-text">${esc(c.exampleRu)}</div>
+    </div>
+  </div>
+  <div class="sb-bank">${bankChips}</div>
+  <div class="answer-bar">${s.result
+    ? '<button class="btn primary big" data-act="g-next">Дальше <kbd>Enter</kbd></button>'
+    : `<button class="btn" data-act="g-sb-erase">⌫ Стереть</button>
+       <button class="btn" data-act="g-sb-hint">💡 Подсказка</button>
+       <button class="btn" data-act="g-sb-giveup">Не знаю</button>
+       <button class="btn primary big" data-act="g-sb-check" ${s.picked.length ? '' : 'disabled'}>Проверить <kbd>Enter</kbd></button>`}
+  </div>`;
+}
+
+function sentencePick(i) {
+  const s = game.s;
+  if (s.result || s.picked.includes(i)) return;
+  s.picked.push(i); s.shake = false;
+  sfx('flip');
+  renderGame();
+}
+
+function sentenceUnpick(pos) {
+  const s = game.s;
+  if (s.result || pos < 0 || pos >= s.picked.length) return;
+  s.picked.splice(pos, 1); s.shake = false;
+  renderGame();
+}
+
+function sentenceErase() {
+  const s = game.s;
+  if (s.result || !s.picked.length) return;
+  s.picked.pop(); s.shake = false;
+  renderGame();
+}
+
+function sentenceHint() {
+  const s = game.s;
+  if (s.result) return;
+  // Оставляем только верный префикс
+  let keep = 0;
+  while (keep < s.picked.length && s.bank[s.picked[keep]] === s.tokens[keep]) keep++;
+  s.picked = s.picked.slice(0, keep);
+  if (keep < s.tokens.length) {
+    const need = s.tokens[keep];
+    const idx = s.bank.findIndex((tok, i) => tok === need && !s.picked.includes(i));
+    if (idx >= 0) s.picked.push(idx);
+  }
+  s.shake = false;
+  sfx('flip');
+  renderGame();
+}
+
+function sentenceCheck(giveUp) {
+  const s = game.s;
+  if (s.result) return next();
+  if (giveUp) {
+    s.result = 'wrong'; s.shake = false;
+    record(false, s.card);
+    renderGame();
+    speak(s.card.example, s.lang);
+    return;
+  }
+  const joiner = (s.lang === 'ja-JP' || s.lang === 'zh-CN') ? '' : ' ';
+  const built = s.picked.map(i => s.bank[i]).join(joiner);
+  const expected = s.tokens.join(joiner);
+  const ok = (s.lang === 'ja-JP' || s.lang === 'zh-CN')
+    ? built.replace(/\s+/g, '') === expected.replace(/\s+/g, '')
+    : norm(built) === norm(expected);
+  if (ok) {
+    s.result = 'ok'; s.shake = false;
+    record(true, s.card);
+    renderGame();
+    speak(s.card.example, s.lang);
+    later(next, 1100);
+  } else {
+    s.shake = true;
+    sfx('bad');
+    renderGame();
+  }
+}
+
 function tfView() {
   const s = game.s;
   return `
@@ -654,6 +822,7 @@ function renderGame() {
   if (game.mode === 'survival') view = game.s.type === 'cloze' ? clozeView : quizView;
   else view = {
     quiz: quizView, cloze: clozeView, sprint: quizView,
+    sentence: sentenceView,
     write: writeView, listen: writeView, speak: speakGameView,
     scramble: scrambleView, hangman: hangmanView,
     match: matchView, memory: memoryView, tf: tfView,
@@ -898,6 +1067,12 @@ const gameActions = {
     speak(s.card.front, gLang());
   },
   'g-hkey': el => hangmanPick(el.dataset.k),
+  'g-sb-pick': el => sentencePick(+el.dataset.i),
+  'g-sb-unpick': el => sentenceUnpick(+el.dataset.pos),
+  'g-sb-erase': () => sentenceErase(),
+  'g-sb-hint': () => sentenceHint(),
+  'g-sb-check': () => sentenceCheck(false),
+  'g-sb-giveup': () => sentenceCheck(true),
   'g-mtile': el => matchPick(+el.dataset.i),
   'g-mem': el => memoryPick(+el.dataset.i),
   'g-tf': el => tfAnswer(el.dataset.v === '1'),
@@ -937,6 +1112,10 @@ function gameKey(e) {
         const i = s.letters.findIndex((ch, k) => !s.picked.includes(k) && ch.toLowerCase() === e.key.toLowerCase());
         if (i >= 0) { e.preventDefault(); scrambleTile(i); }
       }
+      break;
+    case 'sentence':
+      if (e.key === 'Enter') { e.preventDefault(); if (s.result) next(); else if (s.picked.length) sentenceCheck(false); }
+      else if (e.key === 'Backspace') { e.preventDefault(); sentenceErase(); }
       break;
     case 'write':
     case 'listen':

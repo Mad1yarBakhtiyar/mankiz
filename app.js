@@ -49,18 +49,18 @@ const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: t
 function seed() {
   const id = uid();
   const words = [
-    ['apple', 'яблоко', 'I eat an apple every day.'],
-    ['house', 'дом', 'They live in a big house.'],
-    ['to run', 'бежать', 'I run every morning.'],
-    ['beautiful', 'красивый', 'What a beautiful day!'],
-    ['friend', 'друг', 'She is my best friend.'],
-    ['water', 'вода', 'Can I have some water?'],
-    ['to learn', 'учить, изучать', 'I want to learn English.'],
-    ['book', 'книга', 'This book is really interesting.'],
-    ['always', 'всегда', 'He is always late.'],
-    ['to understand', 'понимать', "Sorry, I don't understand."],
-    ['weather', 'погода', 'The weather is nice today.'],
-    ['journey', 'путешествие, поездка', 'It was a long journey.'],
+    ['apple', 'яблоко', 'I eat an apple every day.', '', 'Я ем яблоко каждый день.'],
+    ['house', 'дом', 'They live in a big house.', '', 'Они живут в большом доме.'],
+    ['to run', 'бежать', 'I run every morning.', '', 'Я бегаю каждое утро.'],
+    ['beautiful', 'красивый', 'What a beautiful day!', '', 'Какой прекрасный день!'],
+    ['friend', 'друг', 'She is my best friend.', '', 'Она моя лучшая подруга.'],
+    ['water', 'вода', 'Can I have some water?', '', 'Можно мне немного воды?'],
+    ['to learn', 'учить, изучать', 'I want to learn English.', '', 'Я хочу учить английский.'],
+    ['book', 'книга', 'This book is really interesting.', '', 'Эта книга очень интересная.'],
+    ['always', 'всегда', 'He is always late.', '', 'Он всегда опаздывает.'],
+    ['to understand', 'понимать', "Sorry, I don't understand.", '', 'Извините, я не понимаю.'],
+    ['weather', 'погода', 'The weather is nice today.', '', 'Сегодня хорошая погода.'],
+    ['journey', 'путешествие, поездка', 'It was a long journey.', '', 'Это было долгое путешествие.'],
   ];
   return {
     decks: [{ id, name: 'English — базовые слова', lang: 'en-US', direction: 'forward', created: Date.now() }],
@@ -68,6 +68,7 @@ function seed() {
     settings: { ...DEFAULT_SETTINGS },
     history: {},
     known: {},
+    grammarDone: {},
   };
 }
 
@@ -79,6 +80,7 @@ function load() {
       d.settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
       d.history ||= {};
       d.known ||= {};
+      d.grammarDone ||= {};
       return d;
     }
   } catch (e) { /* ignore */ }
@@ -1603,7 +1605,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {});
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -1634,6 +1636,10 @@ document.addEventListener('keydown', e => {
   }
   if (currentRoute === 'kana' && typeof kanaState !== 'undefined' && kanaState.mode === 'quiz') {
     if (/^[1-4]$/.test(e.key)) kanaActions['kana-pick']({ dataset: { i: String(+e.key - 1) } });
+    return;
+  }
+  if (currentRoute === 'grammar' && typeof grammarKey === 'function') {
+    grammarKey(e);
     return;
   }
   if (currentRoute !== 'study' || !session) return;
@@ -1676,6 +1682,7 @@ function catalogBanner() {
     <div class="btns">
       <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 3000</a>
       <a class="btn" href="#/library/jlpt-n5">🇯🇵 JLPT N5</a>
+      <a class="btn" href="#/grammar">📖 Грамматика N5</a>
       <a class="btn" href="#/kana">あ Кана</a>
     </div>
   </section>`;
@@ -1730,6 +1737,15 @@ function viewLibraryRoot() {
       </a>`;
     }).join('')}
   </div>
+
+  <a class="kana-banner" href="#/grammar">
+    <div>
+      <div class="lib-pill">🇯🇵 JLPT N5 · 80 уроков</div>
+      <h3>Грамматика JLPT N5 на русском + Тренажёр</h3>
+      <p class="muted">Все 80 грамматических конструкций с формулами, примерами, тестом и сборкой фраз по-русски.</p>
+    </div>
+    <span class="btn primary">Открыть</span>
+  </a>
 
   <a class="kana-banner" href="#/kana">
     <div>
@@ -1823,7 +1839,7 @@ function viewLibraryLevel(course, levelId) {
     </div>
     ${course.levels.length > 1 ? `<div class="lvl-switch">${course.levels.map(l =>
       `<a class="lvl-tab ${l.id === levelId ? 'active' : ''}" href="#/library/${course.id}/${l.id}">${esc(l.id)}</a>`
-    ).join('')}</div>` : '<a class="btn" href="#/kana">あ Тренажёр каны</a>'}
+    ).join('')}</div>` : '<div class="btns"><a class="btn primary" href="#/grammar">📖 Грамматика N5</a><a class="btn" href="#/kana">あ Кана</a></div>'}
   </div>
   <div class="lib-topics">
     ${topicEntries.map(t => {
@@ -2096,13 +2112,18 @@ function render() {
   cleanupSwipe();
   stopSpeechRec();
   const app = $('#app');
-  const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage') ? 'library' : name === 'known' ? 'known' : 'home';
+  const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage' || name === 'grammar') ? 'library' : name === 'known' ? 'known' : 'home';
   document.querySelectorAll('[data-nav]').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === activeNav));
 
   if (name === 'quizlet') {
     currentRoute = 'quizlet';
     startQuizlet(p1);
+  } else if (name === 'grammar' && typeof renderGrammarList === 'function') {
+    currentRoute = 'grammar';
+    if (p1 === 'train') startGrammarTrain(p2 || 'quiz', p3 || 'all');
+    else if (p1) renderGrammarLesson(p1);
+    else renderGrammarList();
   } else if (name === 'kana' && typeof renderKana === 'function') {
     currentRoute = 'kana';
     renderKana();

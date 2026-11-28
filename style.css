@@ -1095,3 +1095,111 @@ label input, label select, label textarea { margin-top: 6px; font-weight: 400; }
   .lib-ex-ru { font-size: .82rem; }
   .mic-big { width: 100%; padding: 14px 18px; font-size: 1rem; }
 }
+
+/* ================== Режим «Собери фразу» (Sentence Builder) ================== */
+.sb-card { gap: 14px; }
+.sb-answer {
+  min-height: 68px; width: 100%; padding: 12px 14px;
+  border: 2px dashed var(--border2); border-radius: 16px;
+  background: var(--panel2);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  transition: border-color .15s, background .15s;
+}
+.sb-answer.ok { border-style: solid; border-color: var(--review); background: rgba(34, 197, 94, 0.08); }
+.sb-answer.wrong { border-style: solid; border-color: var(--learn); background: rgba(239, 68, 68, 0.08); }
+.sb-placeholder { color: var(--muted); font-size: .92rem; }
+.sb-ru-box {
+  width: 100%; padding: 13px 16px; border-radius: 14px;
+  background: rgba(255, 79, 31, 0.08); border: 1px solid rgba(255, 79, 31, 0.25);
+  text-align: center;
+}
+.sb-ru-label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.sb-ru-text { font-size: 1.12rem; font-weight: 600; color: var(--text); line-height: 1.35; }
+.sb-bank {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 9px;
+  margin-top: 16px; padding: 4px 0;
+}
+.sb-chip {
+  appearance: none; border: 1px solid var(--border2); background: var(--panel);
+  color: var(--text); font: inherit; font-size: 1.02rem; font-weight: 600;
+  padding: 10px 15px; border-radius: 13px; cursor: pointer;
+  box-shadow: 0 3px 0 var(--border);
+  transition: transform .1s, opacity .15s, border-color .15s, background .15s;
+  min-height: 44px;
+}
+.sb-chip:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.sb-chip:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 var(--border); }
+.sb-chip.placed { background: rgba(255, 79, 31, 0.14); border-color: var(--accent); color: var(--text); }
+.sb-chip.used { opacity: .22; pointer-events: none; box-shadow: none; }
+
+/* ================== Грамматика JLPT N5 ================== */
+.gr-hero { margin-top: 16px; }
+.gr-filters { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+.gr-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.gr-search-row { display: flex; gap: 10px; align-items: center; }
+.gr-search-row input { flex: 1; min-width: 0; }
+.gr-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px; margin-top: 16px;
+}
+.gr-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 15px 16px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+  text-decoration: none; color: inherit; min-width: 0;
+  transition: border-color .15s, transform .12s;
+}
+.gr-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.gr-card.is-done { border-color: rgba(34, 197, 94, 0.45); background: linear-gradient(135deg, rgba(34, 197, 94, 0.07), var(--panel) 55%); }
+.gr-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gr-num { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.gr-jp { font-size: 1.28rem; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.gr-romaji { font-size: .82rem; color: var(--accent2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.gr-meaning { font-size: .92rem; color: var(--muted); line-height: 1.35; }
+
+.gr-lesson-head { margin-top: 8px; display: flex; flex-direction: column; gap: 16px; }
+.gr-lesson-jp { font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gr-lesson-rm { font-size: .95rem; color: var(--accent2); margin-top: 2px; }
+.gr-lesson-meaning { font-size: 1.15rem; font-weight: 600; color: var(--text); margin-top: 6px; }
+.gr-box-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+.gr-formula-box {
+  padding: 14px 16px; border-radius: 14px;
+  background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
+}
+.gr-formula-txt { font-size: 1.04rem; font-weight: 700; color: var(--text); line-height: 1.45; }
+.gr-explain p { margin: 0; font-size: .98rem; line-height: 1.6; color: var(--text); }
+
+.gr-examples-panel, .gr-mini-quiz { margin-top: 16px; }
+.gr-ex-list { display: flex; flex-direction: column; gap: 12px; }
+.gr-ex-item {
+  padding: 13px 15px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--border);
+}
+.gr-ex-jp { font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gr-ex-rm { font-size: .84rem; color: var(--accent2); margin-top: 3px; }
+.gr-ex-ru { font-size: .94rem; color: var(--muted); margin-top: 4px; }
+
+.gr-quiz-q { font-size: 1.2rem; font-weight: 700; margin: 10px 0 4px; }
+.gr-quiz-ru { font-size: .95rem; color: var(--muted); margin-bottom: 14px; }
+.gr-hint-pill {
+  font-size: .85rem; color: var(--muted); background: var(--panel2);
+  border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px;
+}
+.gr-nav-bottom {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  margin-top: 20px; flex-wrap: wrap;
+}
+
+[data-theme="light"] .sb-ru-box { background: #FFF3EE; border-color: rgba(230, 66, 21, 0.28); }
+[data-theme="light"] .gr-formula-box { background: #FEF7E6; border-color: rgba(217, 119, 6, 0.35); }
+[data-theme="light"] .sb-chip { box-shadow: 0 3px 0 #D5D2C7; }
+
+@media (max-width: 720px) {
+  .gr-grid { grid-template-columns: 1fr; }
+  .gr-search-row { flex-direction: column; align-items: stretch; }
+  .gr-cats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .gr-cats::-webkit-scrollbar { display: none; }
+  .gr-cats .lvl-tab { flex: 0 0 auto; white-space: nowrap; }
+  .sb-chip { font-size: .95rem; padding: 9px 12px; min-height: 40px; }
+  .sb-ru-text { font-size: 1.02rem; }
+  .gr-nav-bottom { display: grid; grid-template-columns: 1fr 1fr; }
+  .gr-nav-bottom > :only-child { grid-column: 1 / -1; }
+}
