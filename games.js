@@ -30,14 +30,23 @@ function lev(a, b) {
   return dp[a.length][b.length];
 }
 
-function checkAnswer(input, answer) {
+function checkAnswer(input, answer, alt = '') {
   const x = norm(input);
   if (!x) return 'wrong';
-  const vs = [norm(answer), ...answer.split(/[,/;]/).map(norm)].filter(Boolean);
+  const raw = [answer, ...(alt ? alt.split('/') : [])].filter(Boolean);
+  const vs = raw.flatMap(a => [norm(a), ...a.split(/[,/;]/).map(norm)]).filter(Boolean);
   const noTo = s => s.replace(/^to /, '');
   if (vs.some(v => v === x || noTo(v) === noTo(x))) return 'ok';
   if (vs.some(v => v.length > 4 && lev(v, x) <= 1)) return 'almost';
   return 'wrong';
+}
+
+function gameTargetWord(card) {
+  const d = getDeck(game?.deckId);
+  if (d?.lang === 'ja-JP' && card.reading) {
+    return card.reading.split('/')[0].trim();
+  }
+  return card.front;
 }
 
 // чаще показываем слабые слова
@@ -166,7 +175,8 @@ function setupQ() {
     s.options = shuffle([s.a, ...shuffle(others).slice(0, 3)]);
     s.picked = null;
   } else if (game.mode === 'scramble') {
-    const chars = [...card.front];
+    s.target = gameTargetWord(card);
+    const chars = [...s.target];
     let order = shuffle(chars.map((_, i) => i));
     for (let t = 0; t < 10 && chars.length > 1 && order.every((v, i) => chars[v] === chars[i]); t++) order = shuffle(order);
     s.letters = order.map(i => chars[i]);
@@ -224,10 +234,13 @@ function gameTop() {
 
 function quizView() {
   const s = game.s;
+  const sub = !s.rev && gLang() === 'ja-JP' && s.card.reading && s.card.reading !== s.card.front
+    ? `<div class="fc-reading">${esc(s.card.reading)}</div>` : '';
   return `
   <div class="flashcard game-card">
     <div class="muted">Выберите ${s.rev ? 'слово' : 'перевод'}</div>
     <div class="q">${esc(s.q)} ${s.rev ? '' : spk(s.card.front)}</div>
+    ${sub}
   </div>
   <div class="options">${s.options.map((o, i) => {
     let cls = '';
@@ -252,11 +265,12 @@ function writeView() {
   let res = '';
   if (s.result) {
     const [cls, txt] = { ok: ['correct', '✅ Правильно!'], almost: ['almost', '👌 Почти! Небольшая опечатка'], wrong: ['wrong', '❌ Неверно'] }[s.result];
+    const rd = c.reading && c.reading !== c.front ? ` <span class="meta-pill">${esc(c.reading)}</span>` : '';
     res = `<div class="g-result ${cls}">${txt}
-      <div class="g-answer">${esc(c.front)} ${spk(c.front)} <span class="muted">— ${esc(c.back)}</span></div>
-      ${c.example ? `<div class="ex">${esc(c.example)}</div>` : ''}</div>`;
+      <div class="g-answer">${esc(c.front)}${rd} ${spk(c.front)} <span class="muted">— ${esc(c.back)}</span></div>
+      ${c.example ? `<div class="ex">${esc(c.example)}${c.exampleRu ? `<br><span class="muted">${esc(c.exampleRu)}</span>` : ''}</div>` : ''}</div>`;
   }
-  const hint = s.hint && !s.result ? `<div class="hint-text">${esc(hintText(c.front, s.hint))}</div>` : '';
+  const hint = s.hint && !s.result ? `<div class="hint-text">${esc(hintText(gameTargetWord(c), s.hint))}</div>` : '';
   return `
   <div class="flashcard game-card">
     ${prompt}${hint}
@@ -280,8 +294,9 @@ function scrambleView() {
     return `<button class="tile ${used ? 'used' : ''}" data-act="g-tile" data-i="${i}" ${used || s.result ? 'disabled' : ''}>${ch === ' ' ? '␣' : esc(ch)}</button>`;
   }).join('');
   let res = '';
-  if (s.result === 'ok') res = `<div class="g-result correct">✅ Правильно! ${spk(c.front)}</div>`;
-  else if (s.result === 'wrong') res = `<div class="g-result wrong">Правильно: <b>${esc(c.front)}</b> ${spk(c.front)}</div>`;
+  const rd = c.reading && c.reading !== c.front ? ` (${esc(c.reading)})` : '';
+  if (s.result === 'ok') res = `<div class="g-result correct">✅ Правильно! <b>${esc(c.front)}</b>${rd} ${spk(c.front)}</div>`;
+  else if (s.result === 'wrong') res = `<div class="g-result wrong">Правильно: <b>${esc(c.front)}</b>${rd} ${spk(c.front)}</div>`;
   else if (s.shake) res = '<div class="g-result wrong">Не то слово — сотрите буквы и попробуйте ещё</div>';
   return `
   <div class="flashcard game-card">
@@ -311,9 +326,12 @@ function matchView() {
 
 function tfView() {
   const s = game.s;
+  const sub = gLang() === 'ja-JP' && s.card.reading && s.card.reading !== s.card.front
+    ? `<div class="fc-reading">${esc(s.card.reading)}</div>` : '';
   return `
   <div class="flashcard game-card tf-card ${s.flash || ''}">
     <div class="q">${esc(s.card.front)}</div>
+    ${sub}
     <div class="tf-eq">=</div>
     <div class="a">${esc(s.shown)}</div>
   </div>
@@ -388,7 +406,7 @@ function writeCheck(giveUp) {
   const inp = $('#g-input');
   s.input = inp ? inp.value : '';
   if (!giveUp && !s.input.trim()) { inp && inp.focus(); return; }
-  s.result = giveUp ? 'wrong' : checkAnswer(s.input, s.card.front);
+  s.result = giveUp ? 'wrong' : checkAnswer(s.input, s.card.front, gLang() === 'ja-JP' ? s.card.reading : '');
   record(s.result !== 'wrong', s.card);
   renderGame();
   speak(s.card.front, gLang());
@@ -401,7 +419,7 @@ function scrambleTile(i) {
   s.shake = false;
   if (s.picked.length === s.letters.length) {
     const built = s.picked.map(k => s.letters[k]).join('');
-    if (built.toLowerCase() === s.card.front.toLowerCase()) {
+    if (built.toLowerCase() === (s.target || s.card.front).toLowerCase()) {
       s.result = 'ok';
       record(!s.failed, s.card);
       speak(s.card.front, gLang());

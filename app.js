@@ -34,9 +34,12 @@ function fmt(ms) {
 }
 
 /* ================== Хранилище ================== */
-function newCard(deckId, front, back, example = '') {
+function newCard(deckId, front, back, example = '', reading = '', exampleRu = '') {
   return {
-    id: uid(), deckId, front: front.trim(), back: back.trim(), example: (example || '').trim(),
+    id: uid(), deckId, front: front.trim(), back: back.trim(),
+    example: (example || '').trim(),
+    reading: (reading || '').trim(),
+    exampleRu: (exampleRu || '').trim(),
     state: 'new', ease: 2.5, interval: 0, step: 0, reps: 0, lapses: 0, due: 0, created: Date.now(),
   };
 }
@@ -217,6 +220,8 @@ function viewHome() {
     <div class="stat"><b>${db.cards.length}</b><span>всего слов</span></div>
   </section>
 
+  ${catalogBanner()}
+
   <div class="row-between" style="margin-top:28px">
     <h2 style="margin:0">Мои колоды</h2>
     <button class="btn primary" data-act="new-deck">+ Новая колода</button>
@@ -279,10 +284,14 @@ function viewDeck(d) {
   <form id="add-form" class="panel add-form" autocomplete="off">
     <h3>Добавить слово</h3>
     <div class="grid2">
-      <input name="front" placeholder="Слово (например: apple)" required>
+      <input name="front" placeholder="Слово (например: apple или 食べる)" required>
       <input name="back" placeholder="Перевод (например: яблоко)" required>
     </div>
-    <input name="example" placeholder="Пример использования (необязательно)">
+    <div class="grid2">
+      <input name="reading" placeholder="Чтение / часть речи (например: たべる или v.)">
+      <input name="example" placeholder="Пример использования (необязательно)">
+    </div>
+    <input name="exampleRu" placeholder="Перевод примера на русский (необязательно)">
     <button class="btn primary">Добавить <kbd>Enter</kbd></button>
   </form>
   <div class="row-between">
@@ -302,12 +311,14 @@ function cardStatus(c) {
 function renderCardList(deckId) {
   const q = ($('#search')?.value || '').toLowerCase().trim();
   const list = deckCards(deckId)
-    .filter(c => !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q))
+    .filter(c => !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q) || (c.reading || '').toLowerCase().includes(q))
     .sort((a, b) => b.created - a.created);
   $('#card-list').innerHTML = list.length ? list.map(c => {
     const [cls, txt] = cardStatus(c);
+    const meta = c.reading && c.reading !== c.front ? `<span class="meta-pill">${esc(c.reading)}</span>` : '';
+    const ex = c.example ? `<div class="card-ex">${esc(c.example)}${c.exampleRu ? ` <span>— ${esc(c.exampleRu)}</span>` : ''}</div>` : '';
     return `<div class="card-row">
-      <div class="front">${esc(c.front)}</div>
+      <div class="front-col"><div class="front">${esc(c.front)} ${meta}</div>${ex}</div>
       <div class="back-t">${esc(c.back)}</div>
       <span class="badge ${cls}">${txt}</span>
       <div>
@@ -338,7 +349,7 @@ function mountDeck(d) {
     if (!front || !back) return;
     if (deckCards(d.id).some(c => c.front.toLowerCase() === front.toLowerCase())
       && !confirm(`Слово «${front}» уже есть в колоде. Добавить ещё раз?`)) return;
-    db.cards.push(newCard(d.id, front, back, f.example.value));
+    db.cards.push(newCard(d.id, front, back, f.example.value, f.reading?.value, f.exampleRu?.value));
     save(); form.reset(); f.front.focus();
     toast(`Добавлено: ${front}`);
     refreshDeck(d.id);
@@ -439,8 +450,10 @@ function openEditCard(card) {
     <h2>Изменить слово</h2>
     <form id="edit-form" autocomplete="off">
       <label>Слово<input name="front" required value="${esc(card.front)}"></label>
+      <label>Чтение / часть речи<input name="reading" value="${esc(card.reading || '')}" placeholder="Например: たべる или v."></label>
       <label>Перевод<input name="back" required value="${esc(card.back)}"></label>
-      <label>Пример<input name="example" value="${esc(card.example)}"></label>
+      <label>Пример использования<input name="example" value="${esc(card.example)}"></label>
+      <label>Перевод примера<input name="exampleRu" value="${esc(card.exampleRu || '')}"></label>
       <label class="check"><input type="checkbox" name="reset"> Сбросить прогресс (сделать новым)</label>
       <div class="modal-actions">
         <button type="button" class="btn" data-act="close">Отмена</button>
@@ -450,7 +463,13 @@ function openEditCard(card) {
     $('#edit-form', box).onsubmit = e => {
       e.preventDefault();
       const f = e.target.elements;
-      Object.assign(card, { front: f.front.value.trim(), back: f.back.value.trim(), example: f.example.value.trim() });
+      Object.assign(card, {
+        front: f.front.value.trim(),
+        reading: (f.reading?.value || '').trim(),
+        back: f.back.value.trim(),
+        example: f.example.value.trim(),
+        exampleRu: (f.exampleRu?.value || '').trim(),
+      });
       if (f.reset.checked) Object.assign(card, { state: 'new', ease: 2.5, interval: 0, step: 0, reps: 0, lapses: 0, due: 0 });
       save(); closeModal();
       if (currentRoute === 'study') renderStudy(); else refreshDeck(card.deckId);
@@ -466,6 +485,7 @@ function pickNext() {
   const d = getDeck(session.deckId);
   session.card = nextCard(session.deckId);
   session.revealed = false;
+  session.showReading = false;
   session.reversed = d.direction === 'reverse' || (d.direction === 'both' && Math.random() < 0.5);
 }
 
@@ -511,14 +531,30 @@ function renderStudy() {
   const spk = '<button class="icon-btn" data-act="speak" title="Произнести (R)">🔊</button>';
   const now = Date.now();
   const rates = [[1, 'Снова', 'again'], [2, 'Трудно', 'hard'], [3, 'Хорошо', 'good'], [4, 'Легко', 'easy']];
+  const isJa = d.lang === 'ja-JP';
+  const hasReading = card.reading && card.reading !== card.front;
+  const frontMeta = !session.reversed && hasReading
+    ? (isJa
+      ? (session.showReading ? `<div class="fc-reading">${esc(card.reading)}</div>` : '<button class="hint-chip" data-act="toggle-reading">👁 Показать чтение</button>')
+      : `<div class="fc-pos">${esc(card.reading)}</div>`)
+    : '';
+  const backReading = hasReading && (session.reversed || isJa) ? `<div class="fc-reading">${esc(card.reading)}</div>` : '';
+  const usageBox = card.example ? `
+    <div class="usage-box">
+      <div class="usage-label">Как использовать</div>
+      <div class="usage-ex">${esc(card.example)} <button class="icon-btn" data-act="speak-text" data-t="${esc(card.example)}" data-lang="${esc(d.lang)}" title="Озвучить пример">🔊</button></div>
+      ${card.exampleRu ? `<div class="usage-ru">${esc(card.exampleRu)}</div>` : ''}
+    </div>` : '';
 
   $('#app').innerHTML = top + `
   <div class="flashcard" data-act="flip">
     <div class="q">${esc(q)} ${session.reversed ? '' : spk}</div>
+    ${frontMeta}
     ${session.revealed ? `
       <hr>
+      ${backReading}
       <div class="a">${esc(a)} ${session.reversed ? spk : ''}</div>
-      ${card.example ? `<div class="ex">${esc(card.example)}</div>` : ''}`
+      ${usageBox}`
       : '<div class="hint">Вспомните перевод и нажмите, чтобы проверить</div>'}
   </div>
   <div class="answer-bar">
@@ -641,6 +677,11 @@ const actions = {
     speak(c.front, getDeck(c.deckId).lang);
   },
   'flip': () => (session?.revealed ? null : reveal()),
+  'toggle-reading': () => { if (!session) return; session.showReading = !session.showReading; renderStudy(); },
+  'speak-text': el => speak(el.dataset.t, el.dataset.lang),
+  'add-topic': el => addTopicDeck(el.dataset.course, el.dataset.level, el.dataset.topic, false),
+  'study-topic': el => addTopicDeck(el.dataset.course, el.dataset.level, el.dataset.topic, 'study'),
+  'play-topic': el => addTopicDeck(el.dataset.course, el.dataset.level, el.dataset.topic, 'deck'),
   'rate': el => answer(+el.dataset.r),
   'speak': () => speak(session.card.front, getDeck(session.deckId).lang),
   'undo': undo,
@@ -692,29 +733,294 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* ================== Библиотека курсов (Oxford 3000 + JLPT N5) ================== */
+function getCourses() {
+  return [window.MANKIZ_OXFORD, window.MANKIZ_JLPT_N5].filter(Boolean);
+}
+const findCourse = id => getCourses().find(c => c.id === id);
+const topicSourceKey = (cId, lvl, topic) => `${cId}:${lvl}:${topic}`;
+const findImportedDeck = (cId, lvl, topic) => db.decks.find(d => d.sourceKey === topicSourceKey(cId, lvl, topic));
+
+function catalogBanner() {
+  const courses = getCourses();
+  if (!courses.length) return '';
+  const total = courses.reduce((s, c) => s + c.words.length, 0);
+  return `
+  <section class="lib-banner">
+    <div class="lib-banner-info">
+      <div class="lib-pill">📚 Библиотека словарей · ${total.toLocaleString('ru-RU')} слов</div>
+      <h3>Oxford 3000 (A1–B2) и Японский JLPT N5</h3>
+      <p class="muted">Все слова разбиты на уровни и темы, с переводом на русский, чтением и примерами использования.</p>
+    </div>
+    <div class="btns">
+      <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 3000</a>
+      <a class="btn" href="#/library/jlpt-n5">🇯🇵 JLPT N5</a>
+    </div>
+  </section>`;
+}
+
+function addTopicDeck(courseId, levelId, topicId, after) {
+  const course = findCourse(courseId);
+  if (!course) return;
+  let deck = findImportedDeck(courseId, levelId, topicId);
+  if (!deck) {
+    const tInfo = course.topics[topicId] || ['📚', topicId];
+    const words = course.words.filter(w => w[2] === levelId && w[3] === topicId);
+    if (!words.length) return toast('В теме нет слов');
+    const deckName = `${course.flag} ${course.title} · ${levelId} — ${tInfo[1]}`;
+    deck = { id: uid(), name: deckName, lang: course.lang, direction: 'forward', sourceKey: topicSourceKey(courseId, levelId, topicId), created: Date.now() };
+    db.decks.push(deck);
+    words.forEach(([word, meta, , , ru, ex, exRu]) => {
+      db.cards.push(newCard(deck.id, word, ru, ex, meta, exRu));
+    });
+    save();
+    toast(`Добавлена колода: ${words.length} слов`);
+  }
+  if (after === 'study') location.hash = `#/study/${deck.id}`;
+  else if (after === 'deck') location.hash = `#/deck/${deck.id}`;
+  else render();
+}
+
+function viewLibraryRoot() {
+  const courses = getCourses();
+  return `
+  <div class="row-between">
+    <div>
+      <h1>Библиотека курсов</h1>
+      <div class="muted">Готовые программы: уровни, темы, перевод на русский и примеры использования</div>
+    </div>
+  </div>
+  <div class="lib-courses">
+    ${courses.map(c => {
+      const lvls = c.levels.map(l => `<span class="lvl-chip">${esc(l.id)}</span>`).join('');
+      const href = c.levels.length === 1 ? `#/library/${c.id}/${c.levels[0].id}` : `#/library/${c.id}`;
+      return `
+      <a class="lib-course-card" href="${href}">
+        <div class="lib-course-top">
+          <span class="lib-flag">${c.flag}</span>
+          <span class="lib-count">${c.words.length.toLocaleString('ru-RU')} слов</span>
+        </div>
+        <h2>${esc(c.title)}</h2>
+        <p class="muted">${esc(c.subtitle)}</p>
+        <div class="lvl-chips">${lvls}</div>
+      </a>`;
+    }).join('')}
+  </div>
+
+  <div class="panel lib-search-box">
+    <h3>🔍 Быстрый поиск по всей библиотеке</h3>
+    <input id="lib-global-search" placeholder="Введите слово на английском, японском, хирагане или русском…">
+    <div id="lib-search-results" class="lib-word-list"></div>
+  </div>`;
+}
+
+function mountLibraryRoot() {
+  const inp = $('#lib-global-search');
+  const box = $('#lib-search-results');
+  if (!inp || !box) return;
+  let timer;
+  inp.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const q = inp.value.trim().toLowerCase();
+      if (q.length < 2) { box.innerHTML = ''; return; }
+      const hits = [];
+      for (const c of getCourses()) {
+        for (const w of c.words) {
+          if (w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q)) {
+            hits.push({ c, w });
+            if (hits.length >= 40) break;
+          }
+        }
+        if (hits.length >= 40) break;
+      }
+      box.innerHTML = hits.length
+        ? hits.map(({ c, w }) => renderLibWordRow(w, c.lang, `${c.flag} ${w[2]}`)).join('')
+        : '<div class="empty">Ничего не найдено</div>';
+    }, 120);
+  };
+}
+
+function viewLibraryCourse(course) {
+  return `
+  <a href="#/library" class="back">← Вся библиотека</a>
+  <div class="row-between">
+    <div>
+      <h1>${course.flag} ${esc(course.title)}</h1>
+      <div class="muted">${esc(course.subtitle)} · выберите уровень</div>
+    </div>
+  </div>
+  <div class="lib-levels">
+    ${course.levels.map(l => {
+      const words = course.words.filter(w => w[2] === l.id);
+      const topicIds = [...new Set(words.map(w => w[3]))];
+      const addedTopics = topicIds.filter(tid => findImportedDeck(course.id, l.id, tid)).length;
+      return `
+      <a class="lib-level-card" href="#/library/${course.id}/${l.id}">
+        <div class="row-between">
+          <span class="lvl-big">${esc(l.id)}</span>
+          <span class="badge new">${words.length} слов · ${topicIds.length} тем</span>
+        </div>
+        <h3>${esc(l.name)}</h3>
+        <p class="muted">${esc(l.desc)}</p>
+        <div class="progress"><div style="width:${topicIds.length ? (addedTopics / topicIds.length) * 100 : 0}%"></div></div>
+        <div class="deck-meta">В моих колодах: ${addedTopics} из ${topicIds.length} тем</div>
+      </a>`;
+    }).join('')}
+  </div>`;
+}
+
+function viewLibraryLevel(course, levelId) {
+  const lvl = course.levels.find(l => l.id === levelId);
+  if (!lvl) return viewLibraryCourse(course);
+  const backHref = course.levels.length === 1 ? '#/library' : `#/library/${course.id}`;
+  const backTxt = course.levels.length === 1 ? 'Вся библиотека' : course.title;
+  const words = course.words.filter(w => w[2] === levelId);
+  const topicEntries = Object.entries(course.topics).map(([tid, [icon, name]]) => {
+    const tw = words.filter(w => w[3] === tid);
+    return { tid, icon, name, words: tw };
+  }).filter(t => t.words.length > 0);
+
+  return `
+  <a href="${backHref}" class="back">← ${esc(backTxt)}</a>
+  <div class="row-between">
+    <div>
+      <h1>${course.flag} ${esc(lvl.name)}</h1>
+      <div class="muted">${words.length} слов · ${topicEntries.length} тем — выберите тему для изучения</div>
+    </div>
+    ${course.levels.length > 1 ? `<div class="lvl-switch">${course.levels.map(l =>
+      `<a class="lvl-tab ${l.id === levelId ? 'active' : ''}" href="#/library/${course.id}/${l.id}">${esc(l.id)}</a>`
+    ).join('')}</div>` : ''}
+  </div>
+  <div class="lib-topics">
+    ${topicEntries.map(t => {
+      const deck = findImportedDeck(course.id, levelId, t.tid);
+      const preview = t.words.slice(0, 4).map(w => w[0]).join(', ');
+      return `
+      <div class="topic-card">
+        <a class="topic-link" href="#/library/${course.id}/${levelId}/${t.tid}">
+          <div class="row-between">
+            <span class="mode-icon">${t.icon}</span>
+            <span class="badge ${deck ? 'review' : 'new'}">${deck ? '✓ В колодах' : `${t.words.length} слов`}</span>
+          </div>
+          <b>${esc(t.name)}</b>
+          <div class="topic-preview">${esc(preview)}…</div>
+        </a>
+        <div class="topic-actions">
+          ${deck
+            ? `<a class="btn primary small" href="#/study/${deck.id}">▶ Учить</a>
+               <a class="btn small" href="#/deck/${deck.id}">🎮 Игры</a>`
+            : `<button class="btn primary small" data-act="study-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${t.tid}">▶ Учить</button>
+               <button class="btn small" data-act="add-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${t.tid}">+ В колоды</button>`}
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderLibWordRow(w, lang, badgeText = '') {
+  const [word, meta, , , ru, ex, exRu] = w;
+  const showMeta = meta && meta !== word;
+  return `
+  <div class="lib-word-card">
+    <div class="lib-word-head">
+      <div class="lib-word-main">
+        <span class="lib-w">${esc(word)}</span>
+        ${showMeta ? `<span class="meta-pill">${esc(meta)}</span>` : ''}
+        ${badgeText ? `<span class="badge">${esc(badgeText)}</span>` : ''}
+        <button class="icon-btn" data-act="speak-text" data-t="${esc(word)}" data-lang="${esc(lang)}" title="Произнести слово">🔊</button>
+      </div>
+      <div class="lib-ru">${esc(ru)}</div>
+    </div>
+    ${ex ? `
+    <div class="lib-usage">
+      <div class="lib-ex">${esc(ex)} <button class="icon-btn" data-act="speak-text" data-t="${esc(ex)}" data-lang="${esc(lang)}" title="Произнести пример">🔊</button></div>
+      ${exRu ? `<div class="lib-ex-ru">${esc(exRu)}</div>` : ''}
+    </div>` : ''}
+  </div>`;
+}
+
+function viewLibraryTopic(course, levelId, topicId) {
+  const tInfo = course.topics[topicId];
+  if (!tInfo) return viewLibraryLevel(course, levelId);
+  const words = course.words.filter(w => w[2] === levelId && w[3] === topicId);
+  const deck = findImportedDeck(course.id, levelId, topicId);
+  return `
+  <a href="#/library/${course.id}/${levelId}" class="back">← ${esc(course.title)} · ${esc(levelId)}</a>
+  <div class="row-between">
+    <div>
+      <h1>${tInfo[0]} ${esc(tInfo[1])}</h1>
+      <div class="muted">${course.flag} ${esc(course.title)} · уровень ${esc(levelId)} · ${words.length} слов</div>
+    </div>
+    <div class="btns">
+      ${deck
+        ? `<a class="btn primary big" href="#/study/${deck.id}">▶ Учить карточки</a>
+           <a class="btn big" href="#/deck/${deck.id}">🎮 Игры и колода</a>`
+        : `<button class="btn primary big" data-act="study-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">▶ Учить сразу</button>
+           <button class="btn" data-act="play-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">🎮 Игры</button>
+           <button class="btn" data-act="add-topic" data-course="${course.id}" data-level="${levelId}" data-topic="${topicId}">+ В мои колоды</button>`}
+    </div>
+  </div>
+  <div class="row-between" style="margin-top:22px">
+    <h3 style="margin:0">Слова и примеры использования (${words.length})</h3>
+    <input id="lib-topic-search" placeholder="🔍 Фильтр по теме…" style="max-width:280px">
+  </div>
+  <div id="lib-topic-words" class="lib-word-list"></div>`;
+}
+
+function mountLibraryTopic(course, levelId, topicId) {
+  const words = course.words.filter(w => w[2] === levelId && w[3] === topicId);
+  const box = $('#lib-topic-words');
+  const inp = $('#lib-topic-search');
+  const draw = () => {
+    const q = (inp?.value || '').trim().toLowerCase();
+    const list = q ? words.filter(w => w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q)) : words;
+    box.innerHTML = list.length
+      ? list.map(w => renderLibWordRow(w, course.lang)).join('')
+      : '<div class="empty">Ничего не найдено</div>';
+  };
+  if (inp) inp.oninput = draw;
+  draw();
+}
+
 /* ================== Роутер ================== */
 let currentRoute = 'home';
 
 function render() {
-  const [name, id, mode] = location.hash.replace(/^#\/?/, '').split('/');
+  const [name, p1, p2, p3] = location.hash.replace(/^#\/?/, '').split('/');
   closeModal();
   stopGame();
   const app = $('#app');
+  const activeNav = name === 'settings' ? 'settings' : name === 'library' ? 'library' : 'home';
   document.querySelectorAll('[data-nav]').forEach(a =>
-    a.classList.toggle('active', a.dataset.nav === (name === 'settings' ? 'settings' : 'home')));
+    a.classList.toggle('active', a.dataset.nav === activeNav));
 
-  if (name === 'deck' || name === 'study' || name === 'play') {
-    const d = getDeck(id);
+  if (name === 'library') {
+    currentRoute = 'library';
+    const course = p1 ? findCourse(p1) : null;
+    if (!course) {
+      app.innerHTML = viewLibraryRoot(); mountLibraryRoot();
+    } else if (p2 && p3) {
+      app.innerHTML = viewLibraryTopic(course, p2, p3); mountLibraryTopic(course, p2, p3);
+    } else if (p2) {
+      app.innerHTML = viewLibraryLevel(course, p2);
+    } else if (course.levels.length === 1) {
+      app.innerHTML = viewLibraryLevel(course, course.levels[0].id);
+    } else {
+      app.innerHTML = viewLibraryCourse(course);
+    }
+  } else if (name === 'deck' || name === 'study' || name === 'play') {
+    const d = getDeck(p1);
     if (!d) { location.hash = '#/'; return; }
     if (name === 'play') {
       currentRoute = 'play';
-      startGame(id, mode);
+      startGame(p1, p2);
     } else if (name === 'deck') {
       currentRoute = 'deck';
       app.innerHTML = viewDeck(d); mountDeck(d);
     } else {
       currentRoute = 'study';
-      session = { deckId: id, done: 0, undo: null };
+      session = { deckId: p1, done: 0, undo: null };
       pickNext(); renderStudy();
     }
   } else if (name === 'settings') {
