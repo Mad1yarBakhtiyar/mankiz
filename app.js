@@ -1279,9 +1279,25 @@ async function cloudPull() {
 
 function viewSettings() {
   const st = db.settings;
+  const deckOpts = db.decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCards(d.id).length})</option>`).join('');
   return `
   <h1>Настройки</h1>
   <div class="settings">
+    <section class="panel">
+      <h3>📥 Импорт и экспорт слов (CSV / список)</h3>
+      <p class="muted">Загрузите готовый CSV / TSV / TXT файл (из Anki, Quizlet, Excel) или вставьте слова списком.</p>
+      <label>Колода для импорта / экспорта
+        <select id="settings-deck">
+          ${deckOpts}
+          <option value="__new__">➕ Создать новую колоду…</option>
+        </select>
+      </label>
+      <div class="btns">
+        <button class="btn primary" data-act="settings-import">📥 Импорт CSV / список</button>
+        <button class="btn" data-act="settings-export-csv">📤 Экспорт в CSV</button>
+      </div>
+    </section>
+
     <section class="panel">
       <h3>Обучение и удобство</h3>
       <div class="grid2">
@@ -1398,6 +1414,21 @@ const actions = {
   },
   'import': el => openImport(el.dataset.id),
   'export-csv': el => exportDeckCSV(el.dataset.id),
+  'settings-import': () => {
+    let deckId = $('#settings-deck')?.value;
+    if (!deckId || deckId === '__new__' || !getDeck(deckId)) {
+      const name = prompt('Название новой колоды:', 'Моя колода');
+      if (!name || !name.trim()) return;
+      const nd = { id: uid(), name: name.trim(), lang: 'en-US', direction: 'forward', created: Date.now() };
+      db.decks.push(nd); save(); deckId = nd.id;
+    }
+    openImport(deckId);
+  },
+  'settings-export-csv': () => {
+    const deckId = $('#settings-deck')?.value;
+    if (!deckId || deckId === '__new__' || !getDeck(deckId)) return toast('Выберите существующую колоду');
+    exportDeckCSV(deckId);
+  },
   'toggle-theme': () => {
     db.settings.theme = db.settings.theme === 'light' ? 'dark' : 'light';
     applyTheme(db.settings.theme); save();

@@ -993,3 +993,105 @@ label input, label select, label textarea { margin-top: 6px; font-weight: 400; }
 [data-theme="light"] .card-ex span { color: #7C7B73; }
 [data-theme="light"] .meta-pill { color: #B45309; background: rgba(217, 119, 6, 0.12); border-color: rgba(217, 119, 6, 0.28); }
 [data-theme="light"] kbd { background: rgba(20, 20, 22, 0.08); border-color: rgba(20, 20, 22, 0.15); }
+
+/* ================== Жёсткий фикс мобильной вёрстки ================== */
+.panel, .deck-card, .mode-card, .lib-course-card, .lib-level-card,
+.topic-card, .lib-word-card, .stat, .goal-card, .flashcard, .card-row {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  html, body { max-width: 100%; overflow-x: clip; }
+  main { width: 100%; max-width: 100%; padding: 14px 12px calc(88px + env(safe-area-inset-bottom)); }
+  .topbar-inner { padding: 10px 14px; }
+  .logo { font-size: 1.2rem; }
+  .logo-badge { width: 30px; height: 30px; font-size: 1rem; border-radius: 9px; }
+
+  /* Кнопки на телефоне: никаких вылетов за экран и обрезаний */
+  .btn {
+    padding: 10px 14px; font-size: .88rem; min-height: 42px;
+    max-width: 100%;
+  }
+  .btn.big { padding: 12px 16px; font-size: .94rem; min-height: 46px; }
+  .btn.small { padding: 7px 11px; font-size: .8rem; min-height: 36px; }
+  .btn .ab-label, .btn .ab-spacer {
+    white-space: normal; text-align: center; line-height: 1.2;
+  }
+
+  /* Группы кнопок — ровная сетка на всю ширину */
+  .btns { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .btns > :only-child { grid-column: 1 / -1; }
+  .btns > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  /* Карточка колоды: 2 главные кнопки сверху, 3-я на всю ширину снизу */
+  .deck-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .deck-actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  /* Шапка колоды и страницы */
+  .row-between { gap: 10px; }
+  .row-between > div:first-child { min-width: 0; width: 100%; }
+  #deck-head .row-between { flex-direction: column; align-items: stretch; }
+  #deck-head .counts.big { justify-content: flex-start; }
+
+  /* Главная: цель и баннер */
+  .goal-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .goal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .goal-actions > :only-child { grid-column: 1 / -1; }
+  .lib-banner { flex-direction: column; align-items: stretch; }
+  .kana-banner { flex-direction: column; align-items: stretch; padding: 16px; }
+  .kana-banner .btn { width: 100%; }
+
+  /* Обучение (Anki + Quizlet): компактная шапка, чтобы всё влезало в 1 экран */
+  .study-top {
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    gap: 8px; margin-bottom: 12px;
+  }
+  .study-top .back {
+    grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: .88rem;
+  }
+  .study-top .counts, .study-top .qz-counters, .study-top .muted {
+    grid-column: 2; justify-self: end;
+  }
+  .study-top .game-title { grid-column: 1 / -1; font-size: .96rem; order: -1; }
+  .study-top .btns {
+    grid-column: 1 / -1;
+    display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
+    padding-bottom: 2px; scrollbar-width: none;
+  }
+  .study-top .btns::-webkit-scrollbar { display: none; }
+  .study-top .btns .btn { flex: 0 0 auto; white-space: nowrap; }
+  .study-top .btns .btn .ab-label,
+  .study-top .btns .btn .ab-spacer { white-space: nowrap; }
+
+  /* Карточка и кнопки ответа — удобно под большой палец */
+  .flashcard { min-height: 215px; padding: 24px 16px; border-radius: 20px; }
+  .flashcard hr { margin: 16px 0; }
+  .flashcard .q { font-size: clamp(1.55rem, 6.8vw, 2.1rem); line-height: 1.2; }
+  .flashcard .a { font-size: clamp(1.25rem, 5.2vw, 1.65rem); line-height: 1.25; }
+  .flashcard .hint { margin-top: 14px; font-size: .8rem; }
+  .usage-box { margin-top: 14px; padding: 11px 13px; }
+  .usage-ex { font-size: .92rem; }
+  .usage-ru { font-size: .84rem; }
+
+  .qz-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .qz-bar .tf-btn { padding: 15px 10px; font-size: 1rem; min-height: 54px; }
+  .answer-bar { gap: 8px; margin-top: 14px; }
+  .rate { min-height: 54px; padding: 10px 6px; }
+
+  /* Настройки и модалки */
+  .settings .panel { padding: 16px 14px; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .modal-actions > :only-child { grid-column: 1 / -1; }
+  .modal-box { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .done { padding: 32px 16px; }
+  .done .btns { margin-top: 18px; }
+  .topic-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* Полосы скролла и переполнения слов */
+  .lib-w, .lib-ru, .deck-name, h1 { overflow-wrap: anywhere; }
+  .lib-ex { font-size: .88rem; }
+  .lib-ex-ru { font-size: .82rem; }
+  .mic-big { width: 100%; padding: 14px 18px; font-size: 1rem; }
+}

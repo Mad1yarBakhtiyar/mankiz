@@ -1,15 +1,15 @@
-const CACHE = 'mankiz-v6';
+const CACHE = 'mankiz-v7';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=6',
+  './style.css?v=7',
   './manifest.json',
   './icon.svg',
-  './kana.js?v=6',
-  './data-oxford.js?v=6',
-  './data-jlpt-n5.js?v=6',
-  './games.js?v=6',
-  './app.js?v=6',
+  './kana.js?v=7',
+  './data-oxford.js?v=7',
+  './data-jlpt-n5.js?v=7',
+  './games.js?v=7',
+  './app.js?v=7',
 ];
 
 self.addEventListener('install', e => {
