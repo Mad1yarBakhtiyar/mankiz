@@ -1,7 +1,7 @@
 'use strict';
 
 /* ================== Константы и утилиты ================== */
-const STORE = 'slovarik-v1';
+const STORE = 'mankiz-v1';
 const MIN = 60e3, HOUR = 36e5, DAY = 864e5;
 const STEPS = [1 * MIN, 10 * MIN];      // шаги изучения новых карточек
 const LEARN_AHEAD = 20 * MIN;
@@ -67,7 +67,8 @@ function seed() {
 
 function load() {
   try {
-    const d = JSON.parse(localStorage.getItem(STORE));
+    const raw = localStorage.getItem(STORE) || localStorage.getItem('slovarik-v1');
+    const d = JSON.parse(raw);
     if (d && Array.isArray(d.decks) && Array.isArray(d.cards)) {
       d.settings ||= { newPerDay: 20 };
       d.history ||= {};
@@ -647,7 +648,7 @@ const actions = {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `slovarik-${dateKey()}.json`;
+    a.download = `mankiz-${dateKey()}.json`;
     a.click(); URL.revokeObjectURL(a.href);
   },
   'import-json': () => $('#file-input').click(),
