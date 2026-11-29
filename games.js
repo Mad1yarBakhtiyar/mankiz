@@ -96,19 +96,22 @@ function modeReady(d, m) {
 }
 
 function modesGrid(d) {
+  const tr = (k, fb) => (typeof t === 'function' ? t(k) : fb);
   return `
-  <h3 style="margin-top:26px">🎮 Способы изучения (${MODES.length})</h3>
+  <h3 style="margin-top:26px">${esc(typeof t === 'function' ? t('study_modes', { n: MODES.length }) : `🎮 Способы изучения (${MODES.length})`)}</h3>
   <div class="modes">${MODES.map(m => {
     const href = m.id === 'cards' ? `#/study/${d.id}` : m.id === 'quizlet' ? `#/quizlet/${d.id}` : `#/play/${d.id}/${m.id}`;
     const best = bestText(d.id, m.id);
-    const inner = `<div class="mode-icon">${m.icon}</div><b>${m.name}</b>`;
+    const mName = tr('mode_' + m.id, m.name);
+    const mDesc = tr('mode_' + m.id + '_d', m.desc);
+    const inner = `<div class="mode-icon">${m.icon}</div><b>${esc(mName)}</b>`;
     const needTxt = m.id === 'cloze'
       ? 'Нужны слова с примерами (от 4 слов)'
       : m.id === 'sentence'
         ? 'Нужны слова с примерами и переводом на русский'
         : `Нужно от ${m.min} неизученных слов`;
     return modeReady(d, m)
-      ? `<a class="mode-card" href="${href}">${inner}<span>${m.desc}</span>${best ? `<em>🏅 ${best}</em>` : ''}</a>`
+      ? `<a class="mode-card" href="${href}">${inner}<span>${esc(mDesc)}</span>${best ? `<em>🏅 ${best}</em>` : ''}</a>`
       : `<div class="mode-card disabled">${inner}<span>${needTxt}</span></div>`;
   }).join('')}</div>`;
 }

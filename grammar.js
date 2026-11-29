@@ -1,21 +1,30 @@
 'use strict';
-/* ================== Грамматика JLPT N5 + Тренажёр ================== */
-let grState = { cat: 'all', q: '', onlyTodo: false };
-let grLessonQuiz = { id: null, picked: null };
+/* ================== Грамматика (English A1–B2 + JLPT N5) и Тренажёры ================== */
+let grState = { en: { filter: 'all', q: '', onlyTodo: false }, jp: { filter: 'all', q: '', onlyTodo: false } };
+let grLessonQuiz = { course: null, id: null, picked: null };
 let grTrain = null;
 
-function grammarData() {
+const grLang = () => (typeof gramLang === 'function' ? gramLang() : 'ru');
+const isKk = () => grLang() === 'kk';
+
+function grammarCourseData(course) {
+  if (course === 'en') return window.MANKIZ_GRAMMAR_EN || { levels: [], lessons: [] };
   return window.MANKIZ_GRAMMAR_N5 || { categories: [], lessons: [] };
 }
-function grammarDoneMap() {
+
+function grammarDoneMap(course = 'jp') {
+  if (course === 'en') { db.grammarEnDone ||= {}; return db.grammarEnDone; }
   db.grammarDone ||= {};
   return db.grammarDone;
 }
-function isGrammarDone(id) {
-  return Boolean(grammarDoneMap()[id]);
+function isGrammarDone(course, id) {
+  // Backwards compatibility: isGrammarDone(id) for jp
+  if (id === undefined) { id = course; course = 'jp'; }
+  return Boolean(grammarDoneMap(course)[id]);
 }
-function toggleGrammarDone(id, forceVal) {
-  const m = grammarDoneMap();
+function toggleGrammarDone(course, id, forceVal) {
+  if (typeof course === 'number') { forceVal = id; id = course; course = 'jp'; }
+  const m = grammarDoneMap(course);
   const next = forceVal !== undefined ? Boolean(forceVal) : !m[id];
   if (next) m[id] = true;
   else delete m[id];
@@ -23,40 +32,123 @@ function toggleGrammarDone(id, forceVal) {
   if (typeof playSfx === 'function') playSfx(next ? 'know' : 'flip');
   return next;
 }
-function grammarDoneCount() {
-  const m = grammarDoneMap();
-  return grammarData().lessons.filter(l => m[l.id]).length;
-}
-function grammarCatInfo(catId) {
-  return grammarData().categories.find(c => c.id === catId) || { id: catId, icon: '📖', name: catId };
+function grammarDoneCount(course = 'jp') {
+  const m = grammarDoneMap(course);
+  return grammarCourseData(course).lessons.filter(l => m[l.id]).length;
 }
 
-/* ---------- 1. Обзор всех 80 уроков (#/grammar) ---------- */
-function renderGrammarList() {
+function grField(obj, ruKey, kkKey) {
+  if (!obj) return '';
+  if (isKk() && obj[kkKey]) return obj[kkKey];
+  return obj[ruKey] || obj[kkKey] || '';
+}
+
+function grCatName(cat) {
+  if (!cat) return '';
+  return isKk() && cat.nameKk ? cat.nameKk : cat.name;
+}
+
+function grammarCatInfo(course, filterId) {
+  const data = grammarCourseData(course);
+  if (course === 'en') {
+    const lv = (data.levels || []).find(x => x.id === filterId);
+    return lv ? { id: lv.id, icon: lv.icon || '📘', name: isKk() && lv.nameKk ? lv.nameKk : lv.name } : { id: filterId, icon: '📘', name: filterId };
+  }
+  const c = (data.categories || []).find(x => x.id === filterId);
+  return c ? { id: c.id, icon: c.icon || '📖', name: grCatName(c) } : { id: filterId, icon: '📖', name: filterId };
+}
+
+function grLangToggleHtml() {
+  const cur = grLang();
+  return `
+  <div class="gr-lang-switch" title="${esc(t('gram_lang_label'))}">
+    <span class="muted">${esc(t('gr_expl_lang'))}</span>
+    <button class="lvl-tab ${cur === 'ru' ? 'active' : ''}" data-act="set-gr-lang" data-lang="ru">🇷🇺 RU</button>
+    <button class="lvl-tab ${cur === 'kk' ? 'active' : ''}" data-act="set-gr-lang" data-lang="kk">🇰🇿 ҚАЗ</button>
+  </div>`;
+}
+
+/* ---------- 0. Хаб грамматики (#/grammar) ---------- */
+function renderGrammarHub() {
   const app = $('#app');
-  const data = grammarData();
-  const total = data.lessons.length;
-  const done = grammarDoneCount();
-  const pct = total ? Math.round((done / total) * 100) : 0;
+  const en = grammarCourseData('en');
+  const jp = grammarCourseData('jp');
+  const enDone = grammarDoneCount('en'), enTot = en.lessons.length;
+  const jpDone = grammarDoneCount('jp'), jpTot = jp.lessons.length;
+  const enPct = enTot ? Math.round((enDone / enTot) * 100) : 0;
+  const jpPct = jpTot ? Math.round((jpDone / jpTot) * 100) : 0;
 
   app.innerHTML = `
-  <a href="#/library" class="back">← Библиотека курсов</a>
+  <a href="#/library" class="back">← ${esc(t('nav_library'))}</a>
   <div class="row-between">
     <div>
-      <h1>🇯🇵 Грамматика JLPT N5</h1>
-      <div class="muted">Все ${total} тем уровня N5 с объяснением на русском, формулами, примерами и тренажёром</div>
+      <h1>${esc(t('gr_hub_title'))}</h1>
+      <div class="muted">${esc(t('gr_hub_sub'))}</div>
     </div>
+    ${grLangToggleHtml()}
+  </div>
+
+  <div class="lib-courses" style="margin-top:18px">
+    <a class="lib-course-card" href="#/grammar/en">
+      <div class="lib-course-top">
+        <span class="lib-flag">🇬🇧</span>
+        <span class="lib-count">${enDone} / ${enTot}</span>
+      </div>
+      <h2>${esc(t('gr_en_title'))}</h2>
+      <p class="muted">${esc(t('gr_en_sub', { n: enTot }))}</p>
+      <div class="lvl-chips">
+        ${(en.levels || []).map(l => `<span class="lvl-chip">${esc(l.id)}</span>`).join('')}
+      </div>
+      <div class="progress" style="margin-top:12px"><div style="width:${enPct}%"></div></div>
+    </a>
+
+    <a class="lib-course-card" href="#/grammar/jp">
+      <div class="lib-course-top">
+        <span class="lib-flag">🇯🇵</span>
+        <span class="lib-count">${jpDone} / ${jpTot}</span>
+      </div>
+      <h2>${esc(t('gr_jp_title'))}</h2>
+      <p class="muted">${esc(t('gr_jp_sub', { n: jpTot }))}</p>
+      <div class="lvl-chips">
+        <span class="lvl-chip">JLPT N5</span>
+        <span class="lvl-chip">80 тем</span>
+      </div>
+      <div class="progress" style="margin-top:12px"><div style="width:${jpPct}%"></div></div>
+    </a>
+  </div>`;
+  enhanceButtons(app);
+}
+
+/* ---------- 1. Обзор уроков курса (#/grammar/en или #/grammar/jp) ---------- */
+function renderGrammarList(course = 'jp') {
+  const app = $('#app');
+  const data = grammarCourseData(course);
+  const st = grState[course];
+  const total = data.lessons.length;
+  const done = grammarDoneCount(course);
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const isEn = course === 'en';
+  const groups = isEn ? (data.levels || []) : (data.categories || []);
+  const filterKey = isEn ? 'level' : 'cat';
+
+  app.innerHTML = `
+  <a href="#/grammar" class="back">${esc(t('gr_all_grammar'))}</a>
+  <div class="row-between">
+    <div>
+      <h1>${esc(isEn ? t('gr_en_title') : t('gr_jp_title'))}</h1>
+      <div class="muted">${esc(isEn ? t('gr_en_sub', { n: total }) : t('gr_jp_sub', { n: total }))}</div>
+    </div>
+    ${grLangToggleHtml()}
   </div>
 
   <section class="goal-card gr-hero">
     <div class="goal-head">
       <div>
-        <div class="goal-title">📖 Прогресс по грамматике N5</div>
-        <div class="muted">Изучено <b>${done}</b> из <b>${total}</b> уроков (${pct}%)</div>
+        <div class="goal-title">${isEn ? '🇬🇧' : '🇯🇵'} ${t('gr_progress', { done, total, pct })}</div>
       </div>
       <div class="btns">
-        <a class="btn primary" href="#/grammar/train/quiz${grState.cat !== 'all' ? '/' + grState.cat : ''}">🎯 Тренажёр (тест)</a>
-        <a class="btn" href="#/grammar/train/sentence${grState.cat !== 'all' ? '/' + grState.cat : ''}">🧱 Собери фразу N5</a>
+        <a class="btn primary" href="#/grammar/${course}/train/quiz${st.filter !== 'all' ? '/' + st.filter : ''}">${esc(t('gr_train_quiz'))}</a>
+        <a class="btn" href="#/grammar/${course}/train/sentence${st.filter !== 'all' ? '/' + st.filter : ''}">${esc(t('gr_train_sentence'))}</a>
       </div>
     </div>
     <div class="goal-bar"><div style="width:${pct}%"></div></div>
@@ -64,15 +156,16 @@ function renderGrammarList() {
 
   <div class="gr-filters">
     <div class="gr-cats">
-      <button class="lvl-tab ${grState.cat === 'all' ? 'active' : ''}" data-act="gr-cat" data-cat="all">Все (${total})</button>
-      ${data.categories.map(c => {
-        const cnt = data.lessons.filter(l => l.cat === c.id).length;
-        return `<button class="lvl-tab ${grState.cat === c.id ? 'active' : ''}" data-act="gr-cat" data-cat="${esc(c.id)}">${c.icon} ${esc(c.name)} (${cnt})</button>`;
+      <button class="lvl-tab ${st.filter === 'all' ? 'active' : ''}" data-act="gr-cat" data-course="${course}" data-cat="all">${esc(t('all_filter', { n: total }))}</button>
+      ${groups.map(g => {
+        const cnt = data.lessons.filter(l => l[filterKey] === g.id).length;
+        const lbl = isEn ? `${g.id} · ${isKk() && g.shortKk ? g.shortKk : (g.short || g.name)}` : `${g.icon} ${grCatName(g)}`;
+        return `<button class="lvl-tab ${st.filter === g.id ? 'active' : ''}" data-act="gr-cat" data-course="${course}" data-cat="${esc(g.id)}">${esc(lbl)} (${cnt})</button>`;
       }).join('')}
     </div>
     <div class="gr-search-row">
-      <input id="gr-search" placeholder="🔍 Поиск по грамматике (например: ている, должен, потому что)…" value="${esc(grState.q)}">
-      <button class="btn small ${grState.onlyTodo ? 'primary' : ''}" data-act="gr-todo">${grState.onlyTodo ? '✓ Неизученные' : 'Только неизученные'}</button>
+      <input id="gr-search" placeholder="${esc(t('gr_search_ph'))}" value="${esc(st.q)}">
+      <button class="btn small ${st.onlyTodo ? 'primary' : ''}" data-act="gr-todo" data-course="${course}">${esc(st.onlyTodo ? t('gr_only_todo_on') : t('gr_only_todo'))}</button>
     </div>
   </div>
 
@@ -80,108 +173,137 @@ function renderGrammarList() {
 
   const inp = $('#gr-search');
   if (inp) {
-    inp.oninput = () => { grState.q = inp.value; drawGrammarCards(); };
+    inp.oninput = () => { st.q = inp.value; drawGrammarCards(course); };
   }
-  drawGrammarCards();
+  drawGrammarCards(course);
   enhanceButtons(app);
 }
 
-function drawGrammarCards() {
+function drawGrammarCards(course) {
   const box = $('#gr-grid');
   if (!box) return;
-  const data = grammarData();
-  const q = (grState.q || '').trim().toLowerCase();
+  const data = grammarCourseData(course);
+  const st = grState[course];
+  const isEn = course === 'en';
+  const filterKey = isEn ? 'level' : 'cat';
+  const q = (st.q || '').trim().toLowerCase();
+
   const list = data.lessons.filter(l => {
-    if (grState.cat !== 'all' && l.cat !== grState.cat) return false;
-    if (grState.onlyTodo && isGrammarDone(l.id)) return false;
+    if (st.filter !== 'all' && l[filterKey] !== st.filter) return false;
+    if (st.onlyTodo && isGrammarDone(course, l.id)) return false;
     if (!q) return true;
-    return l.jp.toLowerCase().includes(q)
+    const head = isEn ? (l.title || '') : (l.jp || '');
+    return head.toLowerCase().includes(q)
       || (l.romaji || '').toLowerCase().includes(q)
       || (l.meaning || '').toLowerCase().includes(q)
+      || (l.meaningKk || '').toLowerCase().includes(q)
       || (l.explain || '').toLowerCase().includes(q)
+      || (l.explainKk || '').toLowerCase().includes(q)
       || String(l.id) === q;
   });
+
   box.innerHTML = list.length ? list.map(l => {
-    const done = isGrammarDone(l.id);
-    const cat = grammarCatInfo(l.cat);
+    const done = isGrammarDone(course, l.id);
+    const badgeTxt = done
+      ? t('gr_done_badge')
+      : isEn ? `📘 ${l.level}` : `${grammarCatInfo('jp', l.cat).icon} ${grammarCatInfo('jp', l.cat).name}`;
+    const title = isEn ? l.title : l.jp;
+    const meaning = grField(l, 'meaning', 'meaningKk');
     return `
-    <a class="gr-card ${done ? 'is-done' : ''}" href="#/grammar/${l.id}">
+    <a class="gr-card ${done ? 'is-done' : ''}" href="#/grammar/${course}/${l.id}">
       <div class="gr-card-top">
         <span class="gr-num">#${l.id}</span>
-        <span class="badge ${done ? 'review' : ''}">${done ? '✓ Изучено' : `${cat.icon} ${esc(cat.name)}`}</span>
+        <span class="badge ${done ? 'review' : isEn ? 'new' : ''}">${esc(badgeTxt)}</span>
       </div>
-      <div class="gr-jp">${esc(l.jp)}</div>
-      <div class="gr-romaji">${esc(l.romaji)}</div>
-      <div class="gr-meaning">${esc(l.meaning)}</div>
+      <div class="gr-jp">${esc(title)}</div>
+      ${!isEn && l.romaji ? `<div class="gr-romaji">${esc(l.romaji)}</div>` : ''}
+      <div class="gr-meaning">${esc(meaning)}</div>
     </a>`;
-  }).join('') : '<div class="empty" style="grid-column:1/-1">Ничего не найдено</div>';
+  }).join('') : `<div class="empty" style="grid-column:1/-1">${esc(t('nothing_found'))}</div>`;
 }
 
-/* ---------- 2. Страница одного урока (#/grammar/:id) ---------- */
-function renderGrammarLesson(id) {
+/* ---------- 2. Страница одного урока (#/grammar/:course/:id) ---------- */
+function renderGrammarLesson(course, id) {
+  if (id === undefined) { id = course; course = 'jp'; }
   const app = $('#app');
-  const data = grammarData();
+  const data = grammarCourseData(course);
   const idx = data.lessons.findIndex(l => l.id === Number(id));
-  if (idx < 0) { location.hash = '#/grammar'; return; }
+  if (idx < 0) { location.hash = `#/grammar/${course}`; return; }
   const l = data.lessons[idx];
   const prev = data.lessons[idx - 1];
   const next = data.lessons[idx + 1];
-  const cat = grammarCatInfo(l.cat);
-  const done = isGrammarDone(l.id);
-  if (grLessonQuiz.id !== l.id) grLessonQuiz = { id: l.id, picked: null };
+  const isEn = course === 'en';
+  const speakLang = isEn ? 'en-US' : 'ja-JP';
+  const done = isGrammarDone(course, l.id);
+  if (grLessonQuiz.course !== course || grLessonQuiz.id !== l.id) {
+    grLessonQuiz = { course, id: l.id, picked: null };
+  }
   const qz = l.quiz;
   const showRm = db.settings?.showRomaji !== false;
+  const headText = isEn ? l.title : l.jp;
+  const speakHead = isEn ? l.title.replace(/\([^)]*\)/g, '').trim() : l.jp.replace(/[〜・\[\]A-Za-z\-]/g, '');
+  const groupLabel = isEn ? `📘 ${l.level}` : `${grammarCatInfo('jp', l.cat).icon} ${grammarCatInfo('jp', l.cat).name}`;
+  const meaning = grField(l, 'meaning', 'meaningKk');
+  const formula = grField(l, 'formula', 'formulaKk');
+  const explain = grField(l, 'explain', 'explainKk');
 
   app.innerHTML = `
   <div class="study-top">
-    <a href="#/grammar" class="back">← Все уроки N5</a>
-    <div class="muted">Урок ${l.id} из ${data.lessons.length} · ${cat.icon} ${esc(cat.name)}</div>
+    <a href="#/grammar/${course}" class="back">${esc(t('gr_all_lessons'))}</a>
+    <div class="muted">${esc(t('gr_lesson_of', { i: l.id, n: data.lessons.length }))} · ${esc(groupLabel)}</div>
   </div>
 
   <div class="panel gr-lesson-head">
     <div class="row-between">
       <div>
-        <div class="gr-lesson-jp">${esc(l.jp)} <button class="icon-btn" data-act="speak-text" data-t="${esc(l.jp.replace(/[〜・\[\]A-Za-z\-]/g, ''))}" data-lang="ja-JP" title="Озвучить">🔊</button></div>
-        ${showRm && l.romaji ? `<div class="gr-lesson-rm">${esc(l.romaji)}</div>` : ''}
-        <div class="gr-lesson-meaning">${esc(l.meaning)}</div>
+        <div class="gr-lesson-jp">${esc(headText)} <button class="icon-btn" data-act="speak-text" data-t="${esc(speakHead)}" data-lang="${speakLang}" title="🔊">🔊</button></div>
+        ${!isEn && showRm && l.romaji ? `<div class="gr-lesson-rm">${esc(l.romaji)}</div>` : ''}
+        <div class="gr-lesson-meaning">${esc(meaning)}</div>
       </div>
-      <button class="btn ${done ? 'primary' : ''}" data-act="gr-toggle-done" data-id="${l.id}">${done ? '✓ Изучено' : '✓ Отметить изученным'}</button>
+      <div class="btns">
+        ${grLangToggleHtml()}
+        <button class="btn ${done ? 'primary' : ''}" data-act="gr-toggle-done" data-course="${course}" data-id="${l.id}">${esc(done ? t('gr_done_badge') : t('gr_mark_done'))}</button>
+      </div>
     </div>
 
     <div class="gr-formula-box">
-      <div class="gr-box-label">📐 Формула образования</div>
-      <div class="gr-formula-txt">${esc(l.formula)}</div>
+      <div class="gr-box-label">${esc(t('gr_formula'))}</div>
+      <div class="gr-formula-txt">${esc(formula)}</div>
     </div>
 
     <div class="gr-explain">
-      <div class="gr-box-label">💡 Как это работает</div>
-      <p>${esc(l.explain)}</p>
+      <div class="gr-box-label">${esc(t('gr_explain'))}</div>
+      <p>${esc(explain)}</p>
     </div>
   </div>
 
   <div class="panel gr-examples-panel">
     <div class="row-between" style="margin-bottom:12px">
-      <h3 style="margin:0">📝 Примеры с озвучкой</h3>
-      <a class="btn small primary" href="#/grammar/train/sentence/lesson-${l.id}">🧱 Собрать эти фразы</a>
+      <h3 style="margin:0">${esc(t('gr_examples'))}</h3>
+      <a class="btn small primary" href="#/grammar/${course}/train/sentence/lesson-${l.id}">${esc(t('gr_build_lesson'))}</a>
     </div>
     <div class="gr-ex-list">
-      ${(l.examples || []).map((ex, i) => `
+      ${(l.examples || []).map((ex, i) => {
+        const sent = isEn ? ex.en : ex.jp;
+        const tr = grField(ex, 'ru', 'kk');
+        return `
         <div class="gr-ex-item">
           <div class="gr-ex-jp">
-            <span>${i + 1}. ${esc(ex.jp)}</span>
-            <button class="icon-btn" data-act="speak-text" data-t="${esc(ex.jp)}" data-lang="ja-JP" title="Озвучить пример">🔊</button>
+            <span>${i + 1}. ${esc(sent)}</span>
+            <button class="icon-btn" data-act="speak-text" data-t="${esc(sent)}" data-lang="${speakLang}" title="🔊">🔊</button>
           </div>
-          ${showRm && ex.romaji ? `<div class="gr-ex-rm">${esc(ex.romaji)}</div>` : ''}
-          <div class="gr-ex-ru">${esc(ex.ru)}</div>
-        </div>`).join('')}
+          ${!isEn && showRm && ex.romaji ? `<div class="gr-ex-rm">${esc(ex.romaji)}</div>` : ''}
+          <div class="gr-ex-ru">${esc(tr)}</div>
+        </div>`;
+      }).join('')}
     </div>
   </div>
 
   ${qz ? `
   <div class="panel gr-mini-quiz">
-    <h3>🎯 Мини-проверка урока</h3>
+    <h3>${esc(t('gr_mini_quiz'))}</h3>
     <div class="gr-quiz-q">${esc(qz.q)}</div>
-    <div class="gr-quiz-ru">🇷🇺 ${esc(qz.ru)}</div>
+    <div class="gr-quiz-ru">${isKk() ? '🇰🇿' : '🇷🇺'} ${esc(grField(qz, 'ru', 'kk'))}</div>
     <div class="options">
       ${qz.opts.map((opt, i) => {
         let cls = '';
@@ -193,42 +315,52 @@ function renderGrammarLesson(id) {
     </div>
     ${grLessonQuiz.picked !== null ? `
       <div class="g-result ${grLessonQuiz.picked === qz.ans ? 'correct' : 'wrong'}" style="margin-top:14px">
-        ${grLessonQuiz.picked === qz.ans ? '✅ Верно!' : `❌ Правильный ответ: <b>${esc(qz.opts[qz.ans])}</b>`}
-        ${qz.note ? `<div style="margin-top:6px;font-weight:500">${esc(qz.note)}</div>` : ''}
+        ${grLessonQuiz.picked === qz.ans ? esc(t('gr_correct')) : `${esc(t('gr_wrong_ans'))} <b>${esc(qz.opts[qz.ans])}</b>`}
+        ${grField(qz, 'note', 'noteKk') ? `<div style="margin-top:6px;font-weight:500">${esc(grField(qz, 'note', 'noteKk'))}</div>` : ''}
       </div>` : ''}
   </div>` : ''}
 
   <div class="gr-nav-bottom">
-    ${prev ? `<a class="btn" href="#/grammar/${prev.id}">← #${prev.id} ${esc(prev.jp)}</a>` : '<span></span>'}
-    ${next ? `<a class="btn primary" href="#/grammar/${next.id}">#${next.id} ${esc(next.jp)} →</a>` : '<a class="btn primary" href="#/grammar/train/quiz">🎯 Пройти общий тест →</a>'}
+    ${prev ? `<a class="btn" href="#/grammar/${course}/${prev.id}">← #${prev.id} ${esc(isEn ? prev.title : prev.jp)}</a>` : '<span></span>'}
+    ${next ? `<a class="btn primary" href="#/grammar/${course}/${next.id}">#${next.id} ${esc(isEn ? next.title : next.jp)} →</a>` : `<a class="btn primary" href="#/grammar/${course}/train/quiz">${esc(t('gr_train_quiz'))} →</a>`}
   </div>`;
   enhanceButtons(app);
 }
 
-/* ---------- 3. Тренажёр грамматики (#/grammar/train/:mode/:scope?) ---------- */
-function startGrammarTrain(mode, scope = 'all', retryItems = null) {
-  const data = grammarData();
+/* ---------- 3. Тренажёр грамматики (#/grammar/:course/train/:mode/:scope?) ---------- */
+function startGrammarTrain(course, mode, scope = 'all', retryItems = null) {
+  // Backwards compatibility: startGrammarTrain('quiz', 'all')
+  if (course === 'quiz' || course === 'sentence') {
+    retryItems = scope === 'all' ? null : scope;
+    scope = mode || 'all';
+    mode = course;
+    course = 'jp';
+  }
+  const data = grammarCourseData(course);
+  const isEn = course === 'en';
+  const speakLang = isEn ? 'en-US' : 'ja-JP';
+  const filterKey = isEn ? 'level' : 'cat';
   const trainMode = mode === 'sentence' ? 'sentence' : 'quiz';
   let pool = data.lessons;
-  let title = trainMode === 'sentence' ? '🧱 Собери фразу N5' : '🎯 Тренажёр грамматики N5';
-  let backHref = '#/grammar';
-  let backLabel = 'Грамматика N5';
+  let title = `${trainMode === 'sentence' ? t('gr_train_sentence') : t('gr_train_quiz')} (${isEn ? 'EN' : 'N5'})`;
+  let backHref = `#/grammar/${course}`;
+  let backLabel = isEn ? 'English A1–B2' : 'JLPT N5';
 
   if (scope && scope.startsWith('lesson-')) {
     const lid = Number(scope.slice(7));
     const lesson = data.lessons.find(l => l.id === lid);
     if (lesson) {
       pool = [lesson];
-      title = `🧱 Практика: ${lesson.jp}`;
-      backHref = `#/grammar/${lid}`;
-      backLabel = `Урок #${lid}`;
+      title = `🧱 ${isEn ? lesson.title : lesson.jp}`;
+      backHref = `#/grammar/${course}/${lid}`;
+      backLabel = `#${lid}`;
     }
   } else if (scope && scope !== 'all') {
-    const cat = grammarCatInfo(scope);
-    const filtered = data.lessons.filter(l => l.cat === scope);
+    const info = grammarCatInfo(course, scope);
+    const filtered = data.lessons.filter(l => l[filterKey] === scope);
     if (filtered.length) {
       pool = filtered;
-      title = `${trainMode === 'sentence' ? '🧱' : '🎯'} ${cat.name}`;
+      title = `${trainMode === 'sentence' ? '🧱' : '🎯'} ${isEn ? scope : info.name}`;
     }
   }
 
@@ -243,8 +375,9 @@ function startGrammarTrain(mode, scope = 'all', retryItems = null) {
       const allEx = [];
       pool.forEach(l => {
         (l.examples || []).forEach(ex => {
-          const chunks = (ex.chunks && ex.chunks.length >= 2) ? ex.chunks : splitSentenceTokens(ex.jp, 'ja-JP');
-          if (chunks.length >= 2 && ex.ru) allEx.push({ lesson: l, ex, chunks });
+          const sent = isEn ? ex.en : ex.jp;
+          const chunks = (ex.chunks && ex.chunks.length >= 2) ? ex.chunks : splitSentenceTokens(sent, speakLang);
+          if (chunks.length >= 2 && (ex.ru || ex.kk)) allEx.push({ lesson: l, ex, sent, chunks });
         });
       });
       const maxN = scope && scope.startsWith('lesson-') ? allEx.length : 10;
@@ -255,14 +388,14 @@ function startGrammarTrain(mode, scope = 'all', retryItems = null) {
   if (!items.length) {
     $('#app').innerHTML = `
       <a href="${backHref}" class="back">← ${esc(backLabel)}</a>
-      <div class="panel done"><div class="big-emoji">📖</div><h2>Нет заданий в этой категории</h2>
-      <div class="btns"><a class="btn primary" href="#/grammar">К списку уроков</a></div></div>`;
+      <div class="panel done"><div class="big-emoji">📖</div><h2>${esc(t('nothing_found'))}</h2>
+      <div class="btns"><a class="btn primary" href="#/grammar/${course}">${esc(t('back'))}</a></div></div>`;
     enhanceButtons($('#app'));
     return;
   }
 
   grTrain = {
-    mode: trainMode, scope, title, backHref, backLabel,
+    course, isEn, speakLang, mode: trainMode, scope, title, backHref, backLabel,
     items, i: 0, correct: 0, total: 0, wrong: [], finished: false, s: {},
   };
   setupGrTrainItem();
@@ -273,7 +406,6 @@ function setupGrTrainItem() {
   if (!grTrain || grTrain.i >= grTrain.items.length) return;
   const item = grTrain.items[grTrain.i];
   if (grTrain.mode === 'quiz') {
-    // Перемешиваем варианты, сохраняя индекс правильного
     const pairs = item.quiz.opts.map((txt, idx) => ({ txt, ok: idx === item.quiz.ans }));
     const sh = shuffle(pairs);
     grTrain.s = {
@@ -285,7 +417,7 @@ function setupGrTrainItem() {
   } else {
     const tokens = item.chunks;
     let order = shuffle(tokens.map((_, i) => i));
-    for (let t = 0; t < 10 && tokens.length > 1 && order.every((v, i) => tokens[v] === tokens[i]); t++) order = shuffle(order);
+    for (let t0 = 0; t0 < 10 && tokens.length > 1 && order.every((v, i) => tokens[v] === tokens[i]); t0++) order = shuffle(order);
     grTrain.s = {
       item,
       tokens,
@@ -365,17 +497,18 @@ function grTrainSbCheck(giveUp) {
     grTrain.total++; grTrain.wrong.push(s.item);
     if (typeof playSfx === 'function') playSfx('bad');
     renderGrammarTrain();
-    speak(s.item.ex.jp, 'ja-JP');
+    speak(s.item.sent, grTrain.speakLang);
     return;
   }
-  const built = s.picked.map(i => s.bank[i]).join('').replace(/\s+/g, '');
-  const expected = s.tokens.join('').replace(/\s+/g, '');
-  if (built === expected) {
+  const ok = grTrain.isEn
+    ? norm(s.picked.map(i => s.bank[i]).join(' ')) === norm(s.tokens.join(' '))
+    : s.picked.map(i => s.bank[i]).join('').replace(/\s+/g, '') === s.tokens.join('').replace(/\s+/g, '');
+  if (ok) {
     s.result = 'ok'; s.shake = false;
     grTrain.total++; grTrain.correct++;
     if (typeof playSfx === 'function') playSfx('ok');
     renderGrammarTrain();
-    speak(s.item.ex.jp, 'ja-JP');
+    speak(s.item.sent, grTrain.speakLang);
   } else {
     s.shake = true;
     if (typeof playSfx === 'function') playSfx('bad');
@@ -386,58 +519,59 @@ function grTrainSbCheck(giveUp) {
 function renderGrammarTrain() {
   const app = $('#app');
   if (!grTrain || !app) return;
-  const t = grTrain;
-  if (t.finished) {
-    const acc = t.total ? Math.round((t.correct / t.total) * 100) : 0;
+  const tr = grTrain;
+  if (tr.finished) {
+    const acc = tr.total ? Math.round((tr.correct / tr.total) * 100) : 0;
     const emoji = acc >= 90 ? '🏆' : acc >= 70 ? '🎉' : acc >= 50 ? '👍' : '💪';
     app.innerHTML = `
-    <a href="${t.backHref}" class="back">← ${esc(t.backLabel)}</a>
+    <a href="${tr.backHref}" class="back">← ${esc(tr.backLabel)}</a>
     <div class="panel done result">
       <div class="big-emoji">${emoji}</div>
-      <h2>${esc(t.title)}</h2>
-      <div class="score-big">${t.correct} / ${t.total}</div>
-      <p class="muted">точность ${acc}%</p>
+      <h2>${esc(tr.title)}</h2>
+      <div class="score-big">${tr.correct} / ${tr.total}</div>
+      <p class="muted">${esc(t('gr_accuracy', { acc }))}</p>
       <div class="btns">
-        <button class="btn primary" data-act="gr-tr-restart">↻ Ещё раунд</button>
-        ${t.wrong.length ? '<button class="btn" data-act="gr-tr-retry">Повторить ошибки</button>' : ''}
-        <a class="btn" href="${t.backHref}">Назад</a>
+        <button class="btn primary" data-act="gr-tr-restart">${esc(t('gr_retry_round'))}</button>
+        ${tr.wrong.length ? `<button class="btn" data-act="gr-tr-retry">${esc(t('gr_retry_wrong'))}</button>` : ''}
+        <a class="btn" href="${tr.backHref}">${esc(t('back'))}</a>
       </div>
     </div>
-    ${t.wrong.length ? `
+    ${tr.wrong.length ? `
       <div class="panel mistakes">
-        <h3>Стоит повторить (${t.wrong.length})</h3>
-        ${t.wrong.map(it => `
+        <h3>${esc(t('gr_review_mistakes', { n: tr.wrong.length }))}</h3>
+        ${tr.wrong.map(it => `
           <div class="mistake">
-            <a href="#/grammar/${it.lesson.id}"><b>#${it.lesson.id} ${esc(it.lesson.jp)}</b></a>
-            <span class="muted">— ${esc(it.lesson.meaning)}</span>
+            <a href="#/grammar/${tr.course}/${it.lesson.id}"><b>#${it.lesson.id} ${esc(tr.isEn ? it.lesson.title : it.lesson.jp)}</b></a>
+            <span class="muted">— ${esc(grField(it.lesson, 'meaning', 'meaningKk'))}</span>
           </div>`).join('')}
       </div>` : ''}`;
     enhanceButtons(app);
     return;
   }
 
-  const pct = (t.i / t.items.length) * 100;
+  const pct = (tr.i / tr.items.length) * 100;
   const top = `
   <div class="study-top">
-    <a href="${t.backHref}" class="back">← ${esc(t.backLabel)}</a>
-    <div class="game-title">${esc(t.title)}</div>
-    <div class="muted">${t.i + 1} / ${t.items.length} · ✅ ${t.correct}</div>
+    <a href="${tr.backHref}" class="back">← ${esc(tr.backLabel)}</a>
+    <div class="game-title">${esc(tr.title)}</div>
+    <div class="muted">${tr.i + 1} / ${tr.items.length} · ✅ ${tr.correct}</div>
   </div>
   <div class="g-progress"><div style="width:${pct}%"></div></div>`;
 
-  if (t.mode === 'quiz') {
-    const s = t.s, l = s.item.lesson, qz = s.item.quiz;
+  if (tr.mode === 'quiz') {
+    const s = tr.s, l = s.item.lesson, qz = s.item.quiz;
     const done = s.picked !== null;
+    const filled = qz.q.replace('___', s.opts[s.ans]);
     app.innerHTML = top + `
     <div class="flashcard game-card">
-      <div class="muted">Выберите правильную грамматику для пропуска</div>
-      <div class="cloze-sentence">${esc(done ? qz.q.replace('___', s.opts[s.ans]) : qz.q)} ${done ? `<button class="icon-btn" data-act="speak-text" data-t="${esc(qz.q.replace('___', s.opts[s.ans]))}" data-lang="ja-JP">🔊</button>` : ''}</div>
-      <div class="cloze-ru">🇷🇺 ${esc(qz.ru)}</div>
+      <div class="muted">${esc(t('gr_quiz_prompt'))}</div>
+      <div class="cloze-sentence">${esc(done ? filled : qz.q)} ${done ? `<button class="icon-btn" data-act="speak-text" data-t="${esc(filled)}" data-lang="${tr.speakLang}">🔊</button>` : ''}</div>
+      <div class="cloze-ru">${isKk() ? '🇰🇿' : '🇷🇺'} ${esc(grField(qz, 'ru', 'kk'))}</div>
       ${done ? `
         <div class="g-result ${s.picked === s.ans ? 'correct' : 'wrong'}">
-          ${s.picked === s.ans ? '✅ Верно!' : `❌ Правильно: <b>${esc(s.opts[s.ans])}</b>`}
-          ${qz.note ? `<div style="margin-top:6px;font-weight:500">${esc(qz.note)}</div>` : ''}
-          <div style="margin-top:8px"><a class="btn small" href="#/grammar/${l.id}">📖 Открыть урок #${l.id} (${esc(l.jp)})</a></div>
+          ${s.picked === s.ans ? esc(t('gr_correct')) : `${esc(t('gr_wrong_ans'))} <b>${esc(s.opts[s.ans])}</b>`}
+          ${grField(qz, 'note', 'noteKk') ? `<div style="margin-top:6px;font-weight:500">${esc(grField(qz, 'note', 'noteKk'))}</div>` : ''}
+          <div style="margin-top:8px"><a class="btn small" href="#/grammar/${tr.course}/${l.id}">${esc(t('gr_open_lesson', { id: l.id }))}</a></div>
         </div>` : ''}
     </div>
     <div class="options">
@@ -447,68 +581,78 @@ function renderGrammarTrain() {
         return `<button class="opt ${cls}" data-act="gr-tr-opt" data-i="${i}" ${done ? 'disabled' : ''}><kbd>${i + 1}</kbd> ${esc(o)}</button>`;
       }).join('')}
     </div>
-    ${done ? '<div class="answer-bar"><button class="btn primary big" data-act="gr-tr-next">Дальше <kbd>Enter</kbd></button></div>' : ''}`;
+    ${done ? `<div class="answer-bar"><button class="btn primary big" data-act="gr-tr-next">${esc(t('next'))} <kbd>Enter</kbd></button></div>` : ''}`;
   } else {
-    const s = t.s, l = s.item.lesson, ex = s.item.ex;
+    const s = tr.s, l = s.item.lesson, ex = s.item.ex;
     const showRm = db.settings?.showRomaji !== false;
     const builtChips = s.picked.length
       ? s.picked.map((bi, pos) => `<button class="sb-chip placed" data-act="gr-sb-unpick" data-pos="${pos}" ${s.result ? 'disabled' : ''}>${esc(s.bank[bi])}</button>`).join('')
-      : '<span class="sb-placeholder">Нажимайте на японские блоки ниже…</span>';
+      : `<span class="sb-placeholder">${esc(t('gr_sb_placeholder'))}</span>`;
     const bankChips = s.bank.map((tok, i) => {
       const used = s.picked.includes(i);
       return `<button class="sb-chip ${used ? 'used' : ''}" data-act="gr-sb-pick" data-i="${i}" ${used || s.result ? 'disabled' : ''}>${esc(tok)}</button>`;
     }).join('');
     let res = '';
     if (s.result === 'ok') {
-      res = `<div class="g-result correct">✅ Отлично! <b>${esc(ex.jp)}</b> <button class="icon-btn" data-act="speak-text" data-t="${esc(ex.jp)}" data-lang="ja-JP">🔊</button>${showRm && ex.romaji ? `<div class="gr-ex-rm" style="margin-top:4px">${esc(ex.romaji)}</div>` : ''}</div>`;
+      res = `<div class="g-result correct">${esc(t('gr_sb_ok'))} <b>${esc(s.item.sent)}</b> <button class="icon-btn" data-act="speak-text" data-t="${esc(s.item.sent)}" data-lang="${tr.speakLang}">🔊</button>${!tr.isEn && showRm && ex.romaji ? `<div class="gr-ex-rm" style="margin-top:4px">${esc(ex.romaji)}</div>` : ''}</div>`;
     } else if (s.result === 'wrong') {
-      res = `<div class="g-result wrong">Правильно: <b>${esc(ex.jp)}</b> <button class="icon-btn" data-act="speak-text" data-t="${esc(ex.jp)}" data-lang="ja-JP">🔊</button>${showRm && ex.romaji ? `<div class="gr-ex-rm" style="margin-top:4px">${esc(ex.romaji)}</div>` : ''}</div>`;
+      res = `<div class="g-result wrong">${esc(t('gr_sb_correct'))} <b>${esc(s.item.sent)}</b> <button class="icon-btn" data-act="speak-text" data-t="${esc(s.item.sent)}" data-lang="${tr.speakLang}">🔊</button>${!tr.isEn && showRm && ex.romaji ? `<div class="gr-ex-rm" style="margin-top:4px">${esc(ex.romaji)}</div>` : ''}</div>`;
     } else if (s.shake) {
-      res = '<div class="g-result wrong">Неверный порядок — нажмите на блок сверху, чтобы убрать, или возьмите подсказку</div>';
+      res = `<div class="g-result wrong">${esc(t('gr_sb_shake'))}</div>`;
     }
     app.innerHTML = top + `
     <div class="flashcard game-card sb-card">
-      <div class="gr-hint-pill">Тема: <b>${esc(l.jp)}</b> — ${esc(l.meaning)}</div>
+      <div class="gr-hint-pill">${esc(t('gr_topic'))} <b>${esc(tr.isEn ? l.title : l.jp)}</b> — ${esc(grField(l, 'meaning', 'meaningKk'))}</div>
       <div class="sb-answer ${s.result || ''} ${s.shake ? 'shake' : ''}">${builtChips}</div>
       ${res}
       <div class="sb-ru-box">
-        <div class="sb-ru-label">🇷🇺 Соберите эту фразу на японском:</div>
-        <div class="sb-ru-text">${esc(ex.ru)}</div>
+        <div class="sb-ru-label">${isKk() ? '🇰🇿' : '🇷🇺'} ${esc(t('gr_sb_prompt'))}</div>
+        <div class="sb-ru-text">${esc(grField(ex, 'ru', 'kk'))}</div>
       </div>
     </div>
     <div class="sb-bank">${bankChips}</div>
     <div class="answer-bar">${s.result
-      ? '<button class="btn primary big" data-act="gr-tr-next">Дальше <kbd>Enter</kbd></button>'
-      : `<button class="btn" data-act="gr-sb-erase">⌫ Стереть</button>
-         <button class="btn" data-act="gr-sb-hint">💡 Подсказка</button>
-         <button class="btn" data-act="gr-sb-giveup">Не знаю</button>
-         <button class="btn primary big" data-act="gr-sb-check" ${s.picked.length ? '' : 'disabled'}>Проверить <kbd>Enter</kbd></button>`}
+      ? `<button class="btn primary big" data-act="gr-tr-next">${esc(t('next'))} <kbd>Enter</kbd></button>`
+      : `<button class="btn" data-act="gr-sb-erase">${esc(t('erase'))}</button>
+         <button class="btn" data-act="gr-sb-hint">${esc(t('hint'))}</button>
+         <button class="btn" data-act="gr-sb-giveup">${esc(t('idk'))}</button>
+         <button class="btn primary big" data-act="gr-sb-check" ${s.picked.length ? '' : 'disabled'}>${esc(t('check'))} <kbd>Enter</kbd></button>`}
     </div>`;
   }
   enhanceButtons(app);
 }
 
 const grammarActions = {
-  'gr-cat': el => { grState.cat = el.dataset.cat; renderGrammarList(); },
-  'gr-todo': () => { grState.onlyTodo = !grState.onlyTodo; renderGrammarList(); },
+  'set-gr-lang': el => { if (typeof setGrammarLang === 'function') setGrammarLang(el.dataset.lang); },
+  'gr-cat': el => {
+    const course = el.dataset.course || 'jp';
+    grState[course].filter = el.dataset.cat;
+    renderGrammarList(course);
+  },
+  'gr-todo': el => {
+    const course = el.dataset.course || 'jp';
+    grState[course].onlyTodo = !grState[course].onlyTodo;
+    renderGrammarList(course);
+  },
   'gr-toggle-done': el => {
+    const course = el.dataset.course || 'jp';
     const id = Number(el.dataset.id);
-    const val = toggleGrammarDone(id);
-    toast(val ? 'Урок отмечен изученным ✓' : 'Отметка снята');
-    renderGrammarLesson(id);
+    const val = toggleGrammarDone(course, id);
+    toast(val ? t('gr_done_badge') : '↩');
+    renderGrammarLesson(course, id);
   },
   'gr-lq-pick': el => {
     if (grLessonQuiz.picked !== null) return;
     const idx = Number(el.dataset.i);
     grLessonQuiz.picked = idx;
-    const l = grammarData().lessons.find(x => x.id === grLessonQuiz.id);
+    const l = grammarCourseData(grLessonQuiz.course).lessons.find(x => x.id === grLessonQuiz.id);
     if (l && l.quiz && typeof playSfx === 'function') playSfx(idx === l.quiz.ans ? 'ok' : 'bad');
-    renderGrammarLesson(grLessonQuiz.id);
+    renderGrammarLesson(grLessonQuiz.course, grLessonQuiz.id);
   },
   'gr-tr-opt': el => grTrainQuizPick(Number(el.dataset.i)),
   'gr-tr-next': () => grTrainNext(),
-  'gr-tr-restart': () => grTrain && startGrammarTrain(grTrain.mode, grTrain.scope),
-  'gr-tr-retry': () => grTrain && startGrammarTrain(grTrain.mode, grTrain.scope, shuffle(grTrain.wrong)),
+  'gr-tr-restart': () => grTrain && startGrammarTrain(grTrain.course, grTrain.mode, grTrain.scope),
+  'gr-tr-retry': () => grTrain && startGrammarTrain(grTrain.course, grTrain.mode, grTrain.scope, shuffle(grTrain.wrong)),
   'gr-sb-pick': el => grTrainSbPick(Number(el.dataset.i)),
   'gr-sb-unpick': el => grTrainSbUnpick(Number(el.dataset.pos)),
   'gr-sb-erase': () => grTrainSbErase(),
@@ -520,7 +664,7 @@ const grammarActions = {
 function grammarKey(e) {
   if (!grTrain) return;
   if (grTrain.finished) {
-    if (e.key === 'Enter') { e.preventDefault(); startGrammarTrain(grTrain.mode, grTrain.scope); }
+    if (e.key === 'Enter') { e.preventDefault(); startGrammarTrain(grTrain.course, grTrain.mode, grTrain.scope); }
     return;
   }
   if (grTrain.mode === 'quiz') {

@@ -44,7 +44,7 @@ function newCard(deckId, front, back, example = '', reading = '', exampleRu = ''
   };
 }
 
-const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, shuffleStudy: true, theme: 'dark', syncUrl: '', syncKey: '', syncId: '' };
+const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, shuffleStudy: true, theme: 'dark', uiLang: 'ru', grammarLang: '', syncUrl: '', syncKey: '', syncId: '' };
 
 function seed() {
   const id = uid();
@@ -69,6 +69,7 @@ function seed() {
     history: {},
     known: {},
     grammarDone: {},
+    grammarEnDone: {},
   };
 }
 
@@ -81,6 +82,7 @@ function load() {
       d.history ||= {};
       d.known ||= {};
       d.grammarDone ||= {};
+      d.grammarEnDone ||= {};
       return d;
     }
   } catch (e) { /* ignore */ }
@@ -355,52 +357,52 @@ function viewHome() {
   <section class="goal-card ${goalDone ? 'goal-done' : ''}">
     <div class="goal-head">
       <div>
-        <div class="goal-title">${goalDone ? '🏆 Дневная цель выполнена!' : '🎯 Цель на сегодня'}</div>
-        <div class="muted"><b>${log.reviews}</b> из <b>${goal}</b> ответов · серия ${streak()} 🔥</div>
+        <div class="goal-title">${goalDone ? esc(t('goal_done')) : esc(t('goal_title'))}</div>
+        <div class="muted">${t('goal_sub', { done: log.reviews, goal, streak: streak() })}</div>
       </div>
       <div class="goal-actions">
-        ${dueAll ? `<button class="btn primary" data-act="choose-study" data-id="all">▶ Повторить всё (${dueAll})</button>` : '<span class="badge review">✓ Всё повторено</span>'}
-        ${hardN ? `<button class="btn" data-act="choose-study" data-id="hard">🔥 Сложные (${hardN})</button>` : ''}
+        ${dueAll ? `<button class="btn primary" data-act="choose-study" data-id="all">${esc(t('repeat_all', { n: dueAll }))}</button>` : `<span class="badge review">${esc(t('all_done_badge'))}</span>`}
+        ${hardN ? `<button class="btn" data-act="choose-study" data-id="hard">${esc(t('hard_btn', { n: hardN }))}</button>` : ''}
       </div>
     </div>
     <div class="goal-bar"><div style="width:${goalPct}%"></div></div>
   </section>
 
   <section class="hero" style="margin-top:14px">
-    <div class="stat"><b>${dueAll}</b><span>карточек на сегодня</span></div>
-    <div class="stat"><b>${log.reviews}</b><span>ответов сегодня · ${acc}</span></div>
-    <div class="stat"><b>${streak()} 🔥</b><span>дней подряд</span></div>
-    <a class="stat stat-link" href="#/known"><b>${knownList().length} ✓</b><span>знаю слов →</span></a>
+    <div class="stat"><b>${dueAll}</b><span>${esc(t('stat_due'))}</span></div>
+    <div class="stat"><b>${log.reviews}</b><span>${esc(t('stat_today', { acc }))}</span></div>
+    <div class="stat"><b>${streak()} 🔥</b><span>${esc(t('stat_streak'))}</span></div>
+    <a class="stat stat-link" href="#/known"><b>${knownList().length} ✓</b><span>${esc(t('stat_known'))}</span></a>
   </section>
 
   ${catalogBanner()}
 
   <div class="row-between" style="margin-top:28px">
-    <h2 style="margin:0">Мои колоды</h2>
-    <button class="btn primary" data-act="new-deck">+ Новая колода</button>
+    <h2 style="margin:0">${esc(t('my_decks'))}</h2>
+    <button class="btn primary" data-act="new-deck">${esc(t('new_deck'))}</button>
   </div>
-  <div class="legend"><span><i style="background:var(--new)"></i>Новые</span><span><i style="background:var(--learn)"></i>Изучаются</span><span><i style="background:var(--review)"></i>Повторить</span></div>
+  <div class="legend"><span><i style="background:var(--new)"></i>${esc(t('leg_new'))}</span><span><i style="background:var(--learn)"></i>${esc(t('leg_learn'))}</span><span><i style="background:var(--review)"></i>${esc(t('leg_review'))}</span></div>
   <div class="decks">
     ${items.length ? items.map(({ d, c }) => `
       <div class="deck-card">
         <a class="deck-name" href="#/deck/${d.id}">${esc(d.name)}</a>
-        <div class="deck-meta">${c.total} слов · ${langName(d.lang)}</div>
-        <div class="progress" title="Выучено: ${c.mature} из ${c.total}"><div style="width:${c.total ? (c.mature / c.total) * 100 : 0}%"></div></div>
+        <div class="deck-meta">${esc(t('words_count', { n: c.total }))} · ${langName(d.lang)}</div>
+        <div class="progress" title="${c.mature} / ${c.total}"><div style="width:${c.total ? (c.mature / c.total) * 100 : 0}%"></div></div>
         <div class="counts">
-          <span class="cnt new" title="Новые">${c.new}</span>
-          <span class="cnt learn" title="Изучаются">${c.learn}</span>
-          <span class="cnt review" title="Повторить">${c.review}</span>
+          <span class="cnt new" title="${esc(t('leg_new'))}">${c.new}</span>
+          <span class="cnt learn" title="${esc(t('leg_learn'))}">${c.learn}</span>
+          <span class="cnt review" title="${esc(t('leg_review'))}">${c.review}</span>
         </div>
         <div class="deck-actions">
-          <button class="btn primary" data-act="choose-study" data-id="${d.id}">▶ Учить</button>
-          <a class="btn" href="#/quizlet/${d.id}" title="Быстрый режим со свайпами">⚡ Quizlet</a>
-          <a class="btn" href="#/deck/${d.id}">🎮 Игры</a>
+          <button class="btn primary" data-act="choose-study" data-id="${d.id}">${esc(t('learn_btn'))}</button>
+          <a class="btn" href="#/quizlet/${d.id}" title="${esc(t('fast_quizlet'))}">⚡ Quizlet</a>
+          <a class="btn" href="#/deck/${d.id}">${esc(t('games_btn'))}</a>
         </div>
       </div>`).join('') : ''}
-    <button class="deck-card add-deck" data-act="new-deck"><span>＋</span>Создать свою колоду</button>
+    <button class="deck-card add-deck" data-act="new-deck"><span>＋</span>${esc(t('create_deck'))}</button>
   </div>
 
-  <h2>Активность за 14 дней</h2>
+  <h2>${esc(t('activity_14'))}</h2>
   ${chart()}`;
 }
 
@@ -1282,9 +1284,24 @@ async function cloudPull() {
 function viewSettings() {
   const st = db.settings;
   const deckOpts = db.decks.map(d => `<option value="${d.id}">${esc(d.name)} (${deckCards(d.id).length})</option>`).join('');
+  const curUi = uiLang();
+  const curGr = gramLang();
   return `
-  <h1>Настройки</h1>
+  <h1>${esc(t('settings_title'))}</h1>
   <div class="settings">
+    <section class="panel">
+      <h3>🌐 ${esc(t('ui_lang_label'))}</h3>
+      <p class="muted">${esc(t('ui_lang_desc'))}</p>
+      <div class="lvl-switch" style="margin-bottom:14px">
+        ${UI_LANGS.map(([code, label]) => `<button class="lvl-tab ${curUi === code ? 'active' : ''}" data-act="set-ui-lang" data-lang="${code}">${esc(label)}</button>`).join('')}
+      </div>
+      <div class="muted" style="font-size:.86rem;margin-bottom:8px"><b>📖 ${esc(t('gram_lang_label'))}:</b> ${esc(t('gram_lang_desc'))}</div>
+      <div class="lvl-switch">
+        <button class="lvl-tab ${curGr === 'ru' ? 'active' : ''}" data-act="set-gr-lang" data-lang="ru">🇷🇺 Русский</button>
+        <button class="lvl-tab ${curGr === 'kk' ? 'active' : ''}" data-act="set-gr-lang" data-lang="kk">🇰🇿 Қазақша</button>
+      </div>
+    </section>
+
     <section class="panel">
       <h3>📥 Импорт и экспорт слов (CSV / список)</h3>
       <p class="muted">Загрузите готовый CSV / TSV / TXT файл (из Anki, Quizlet, Excel) или вставьте слова списком.</p>
@@ -1599,6 +1616,8 @@ const actions = {
     a.click(); URL.revokeObjectURL(a.href);
   },
   'import-json': () => $('#file-input').click(),
+  'cycle-lang': () => { if (typeof cycleUiLang === 'function') cycleUiLang(); },
+  'set-ui-lang': el => { if (typeof setUiLang === 'function') setUiLang(el.dataset.lang); },
   'reset-all': () => {
     if (!confirm('Точно удалить ВСЕ колоды, слова и статистику?')) return;
     localStorage.removeItem(STORE); db = seed(); save(); toast('Данные сброшены'); location.hash = '#/';
@@ -1675,15 +1694,16 @@ function catalogBanner() {
   return `
   <section class="lib-banner">
     <div class="lib-banner-info">
-      <div class="lib-pill">📚 Библиотека словарей · ${total.toLocaleString('ru-RU')} слов</div>
-      <h3>Oxford 3000 (A1–B2) и Японский JLPT N5</h3>
-      <p class="muted">Все слова разбиты на уровни и темы, с переводом на русский, чтением и примерами использования.</p>
+      <div class="lib-pill">${esc(t('lib_pill', { n: total.toLocaleString('ru-RU') }))}</div>
+      <h3>${esc(t('lib_banner_title'))}</h3>
+      <p class="muted">${esc(t('lib_banner_desc'))}</p>
     </div>
     <div class="btns">
       <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 3000</a>
       <a class="btn" href="#/library/jlpt-n5">🇯🇵 JLPT N5</a>
-      <a class="btn" href="#/grammar">📖 Грамматика N5</a>
-      <a class="btn" href="#/kana">あ Кана</a>
+      <a class="btn" href="#/grammar/en">${esc(t('grammar_en_btn'))}</a>
+      <a class="btn" href="#/grammar/jp">${esc(t('grammar_jp_btn'))}</a>
+      <a class="btn" href="#/kana">${esc(t('kana_btn'))}</a>
     </div>
   </section>`;
 }
@@ -1717,8 +1737,8 @@ function viewLibraryRoot() {
   return `
   <div class="row-between">
     <div>
-      <h1>Библиотека курсов</h1>
-      <div class="muted">Готовые программы: уровни, темы, перевод на русский и примеры использования</div>
+      <h1>${esc(t('lib_title'))}</h1>
+      <div class="muted">${esc(t('lib_sub'))}</div>
     </div>
   </div>
   <div class="lib-courses">
@@ -1738,13 +1758,22 @@ function viewLibraryRoot() {
     }).join('')}
   </div>
 
-  <a class="kana-banner" href="#/grammar">
+  <a class="kana-banner" href="#/grammar/en">
+    <div>
+      <div class="lib-pill">🇬🇧 English · A1–B2 · 80 уроков</div>
+      <h3>${esc(t('gr_en_title'))}</h3>
+      <p class="muted">${esc(t('gr_en_sub', { n: 80 }))}</p>
+    </div>
+    <span class="btn primary">${esc(t('open_btn'))}</span>
+  </a>
+
+  <a class="kana-banner" href="#/grammar/jp">
     <div>
       <div class="lib-pill">🇯🇵 JLPT N5 · 80 уроков</div>
-      <h3>Грамматика JLPT N5 на русском + Тренажёр</h3>
-      <p class="muted">Все 80 грамматических конструкций с формулами, примерами, тестом и сборкой фраз по-русски.</p>
+      <h3>${esc(t('gr_jp_title'))}</h3>
+      <p class="muted">${esc(t('gr_jp_sub', { n: 80 }))}</p>
     </div>
-    <span class="btn primary">Открыть</span>
+    <span class="btn primary">${esc(t('open_btn'))}</span>
   </a>
 
   <a class="kana-banner" href="#/kana">
@@ -1792,12 +1821,13 @@ function mountLibraryRoot() {
 
 function viewLibraryCourse(course) {
   return `
-  <a href="#/library" class="back">← Вся библиотека</a>
+  <a href="#/library" class="back">← ${esc(t('nav_library'))}</a>
   <div class="row-between">
     <div>
       <h1>${course.flag} ${esc(course.title)}</h1>
-      <div class="muted">${esc(course.subtitle)} · выберите уровень</div>
+      <div class="muted">${esc(course.subtitle)}</div>
     </div>
+    ${course.id === 'oxford-3000' ? `<a class="btn primary" href="#/grammar/en">${esc(t('grammar_en_btn'))}</a>` : ''}
   </div>
   <div class="lib-levels">
     ${course.levels.map(l => {
@@ -1952,10 +1982,10 @@ function viewKnown() {
   return `
   <div class="row-between">
     <div>
-      <h1>Слова, которые я знаю</h1>
-      <div class="muted" id="known-subtitle">Всего отмечено: ${all.length} · они не попадаются в карточках и играх</div>
+      <h1>${esc(t('known_title'))}</h1>
+      <div class="muted" id="known-subtitle">${esc(t('known_sub', { n: all.length }))}</div>
     </div>
-    <a class="btn" href="#/library">📚 В библиотеку</a>
+    <a class="btn" href="#/library">${esc(t('to_library'))}</a>
   </div>
   ${all.length ? `
   <div class="row-between known-toolbar">
@@ -2106,11 +2136,12 @@ function renderTriage() {
 let currentRoute = 'home';
 
 function render() {
-  const [name, p1, p2, p3] = location.hash.replace(/^#\/?/, '').split('/');
+  const [name, p1, p2, p3, p4] = location.hash.replace(/^#\/?/, '').split('/');
   closeModal();
   stopGame();
   cleanupSwipe();
   stopSpeechRec();
+  if (typeof applyStaticI18n === 'function') applyStaticI18n();
   const app = $('#app');
   const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage' || name === 'grammar') ? 'library' : name === 'known' ? 'known' : 'home';
   document.querySelectorAll('[data-nav]').forEach(a =>
@@ -2119,11 +2150,19 @@ function render() {
   if (name === 'quizlet') {
     currentRoute = 'quizlet';
     startQuizlet(p1);
-  } else if (name === 'grammar' && typeof renderGrammarList === 'function') {
+  } else if (name === 'grammar' && typeof renderGrammarHub === 'function') {
     currentRoute = 'grammar';
-    if (p1 === 'train') startGrammarTrain(p2 || 'quiz', p3 || 'all');
-    else if (p1) renderGrammarLesson(p1);
-    else renderGrammarList();
+    if (p1 === 'en' || p1 === 'jp') {
+      if (p2 === 'train') startGrammarTrain(p1, p3 || 'quiz', p4 || 'all');
+      else if (p2) renderGrammarLesson(p1, p2);
+      else renderGrammarList(p1);
+    } else if (p1 === 'train') {
+      startGrammarTrain('jp', p2 || 'quiz', p3 || 'all');
+    } else if (p1 && /^\d+$/.test(p1)) {
+      renderGrammarLesson('jp', p1);
+    } else {
+      renderGrammarHub();
+    }
   } else if (name === 'kana' && typeof renderKana === 'function') {
     currentRoute = 'kana';
     renderKana();
