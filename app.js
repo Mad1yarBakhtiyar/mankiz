@@ -1624,7 +1624,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {}, typeof kbActions !== 'undefined' ? kbActions : {});
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {}, typeof kbActions !== 'undefined' ? kbActions : {}, typeof trainerActions !== 'undefined' ? trainerActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -2192,6 +2192,27 @@ function render() {
   } else if (name === 'kanji' && typeof renderKanji === 'function') {
     currentRoute = 'kanji';
     renderKanji();
+  } else if (name === 'jp-conj' && typeof renderJpConj === 'function') {
+    currentRoute = 'jp-conj';
+    renderJpConj();
+  } else if (name === 'draw' && typeof renderDraw === 'function') {
+    currentRoute = 'draw';
+    renderDraw(p1, p2);
+  } else if (name === 'dialogues' && typeof renderDialoguesList === 'function') {
+    currentRoute = 'dialogues';
+    renderDialoguesList();
+  } else if (name === 'dialogue' && typeof renderDialoguePage === 'function') {
+    currentRoute = 'dialogues';
+    renderDialoguePage(p1);
+  } else if (name === 'exam' && typeof renderExamHub === 'function') {
+    currentRoute = 'exam';
+    renderExamHub();
+  } else if (name === 'en-verbs' && typeof renderEnVerbs === 'function') {
+    currentRoute = 'en-verbs';
+    renderEnVerbs();
+  } else if (name === 'daily' && typeof renderDailyPlan === 'function') {
+    currentRoute = 'daily';
+    renderDailyPlan();
   } else if (name === 'jp-reading' && typeof renderJpReadingList === 'function') {
     currentRoute = 'jp-reading';
     if (p1) renderJpReadingStory(p1);

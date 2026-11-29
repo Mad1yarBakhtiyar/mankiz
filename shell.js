@@ -258,8 +258,14 @@ function sectionTiles() {
     oxford: hubTile({ href: '#/library/oxford-3000', emoji: '🇬🇧', title: t('tile_oxford'), desc: t('tile_oxford_d'), tone: 't2' }),
     jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: '🇯🇵', title: 'JLPT N5–N2', desc: `${jpWordsTot.toLocaleString('ru-RU')} японских слов`, tone: 't3' }),
     reading: hubTile({ href: '#/reading', emoji: '📖', title: t('tile_read'), desc: t('tile_read_d'), tone: 't4', meta: t('done_of', { done: rDone, total: rd.stories.length }), pct: pct(rDone, rd.stories.length) }),
-    jpRead: hubTile({ href: '#/jp-reading', emoji: '⛩️', title: 'Чтение N5 (JP)', desc: '20 японских историй', tone: 't3', meta: t('done_of', { done: jpRDone, total: 20 }), pct: pct(jpRDone, 20) }),
+    jpRead: hubTile({ href: '#/jp-reading', emoji: '⛩️', title: 'Чтение N5–N3 (JP)', desc: '50 японских историй', tone: 't3', meta: t('done_of', { done: jpRDone, total: (window.MANKIZ_JP_READING || []).length || 50 }), pct: pct(jpRDone, (window.MANKIZ_JP_READING || []).length || 50) }),
     songs: hubTile({ href: '#/songs', emoji: '🎧', title: t('tile_songs'), desc: t('tile_songs_d'), tone: 't5', meta: t('done_of', { done: sDone, total: songs.length }), pct: pct(sDone, songs.length) }),
+    dialogues: hubTile({ href: '#/dialogues', emoji: '🗣️', title: 'Диалоги и аудирование', desc: '24 живых диалога EN + JP', tone: 't2', meta: `${(window.MANKIZ_DIALOGUES || []).length || 24}` }),
+    jpConj: hubTile({ href: '#/jp-conj', emoji: '⚡', title: 'Спряжения JP', desc: 'ます / て / た / ない / 可能', tone: 't7', meta: 'JP' }),
+    enVerbs: hubTile({ href: '#/en-verbs', emoji: '🔁', title: 'Глаголы EN', desc: '80 неправ. + 60 фразовых', tone: 't6', meta: '140' }),
+    draw: hubTile({ href: '#/draw', emoji: '✍️', title: 'Пропись кандзи/каны', desc: 'Рисование на экране', tone: 't8' }),
+    exam: hubTile({ href: '#/exam', emoji: '🎓', title: 'Пробные экзамены', desc: 'JLPT N5–N2 · EN A1–B2 · Тест JP', tone: 't1' }),
+    daily: hubTile({ href: '#/daily', emoji: '🗓', title: 'План на сегодня', desc: '10-минутная тренировка дня', tone: 't4' }),
     grEn: hubTile({ href: '#/grammar/en', emoji: '📐', title: t('tile_gr_en'), desc: t('tile_gr_en_d'), tone: 't6', meta: t('done_of', { done: enDone, total: enTot }), pct: pct(enDone, enTot) }),
     grJp: hubTile({ href: '#/grammar/jp', emoji: '🇯🇵', title: 'Грамматика N5–N3', desc: '140 уроков японского', tone: 't7', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
     kanji: hubTile({ href: '#/kanji', emoji: '漢', title: 'Кандзи N5–N2', desc: `${kTot} иероглифов + тест`, tone: 't8', meta: t('done_of', { done: kDone, total: kTot }), pct: pct(kDone, kTot) }),
@@ -392,6 +398,8 @@ function viewDashboard() {
     <a class="mini-stat s4" href="#/reading"><b>${rDone}</b><span>${esc(t('dash_read'))}</span></a>
   </section>
 
+  ${typeof dailyPlanCardHtml === 'function' ? dailyPlanCardHtml() : ''}
+
   <div class="sec-head"><h2>✨ ${esc(t('dash_reco'))}</h2></div>
   <section class="reco-row">${recoCards()}</section>
 
@@ -443,13 +451,13 @@ function viewLearnHub() {
   <section class="hub-grid">${tiles.oxford}${tiles.jlpt}${tiles.decks}${tiles.known}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_practice'))}</h2></div>
-  <section class="hub-grid">${tiles.reading}${tiles.jpRead}${tiles.songs}${tiles.test}</section>
+  <section class="hub-grid">${tiles.reading}${tiles.jpRead}${tiles.dialogues}${tiles.songs}${tiles.exam}${tiles.test}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_grammar'))}</h2></div>
-  <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.mistakes}</section>
+  <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.jpConj}${tiles.enVerbs}${tiles.mistakes}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_alpha'))}</h2></div>
-  <section class="hub-grid">${tiles.kanjiBuild}${tiles.kanji}${tiles.kana}</section>
+  <section class="hub-grid">${tiles.kanjiBuild}${tiles.kanji}${tiles.draw}${tiles.kana}</section>
 
   <div class="panel lib-search-box" style="margin-top:28px">
     <h3>${esc(t('lib_search_title'))}</h3>

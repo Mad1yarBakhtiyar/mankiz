@@ -448,8 +448,9 @@ function openKanjiModal(id) {
       <div>
         <h2 style="margin:0">${esc(exField(k, 'ru', 'kk'))}</h2>
         <div class="muted" style="margin-top:4px">${esc(k.romaji)}</div>
-        <div style="margin-top:8px">
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn small" data-act="speak-text" data-t="${esc(k.k)}" data-lang="ja-JP">🔊 Озвучить</button>
+          <a class="btn small" href="#/draw/${esc(k.level || 'N5')}/${encodeURIComponent(k.k)}" data-act="close">✍️ Пропись</a>
         </div>
       </div>
     </div>
@@ -568,23 +569,31 @@ function lookupJpWord(tok, story) {
   return { word: clean, reading: clean, romaji: typeof kanaToRomaji === 'function' ? kanaToRomaji(clean) : '', ru: '', kk: '' };
 }
 
+let jpReadLvl = 'all';
+
 function renderJpReadingList() {
   const app = $('#app');
-  const list = jpReadingData();
-  const done = list.filter(s => isJpStoryDone(s.id)).length;
-  const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+  const all = jpReadingData();
+  const list = jpReadLvl === 'all' ? all : all.filter(s => (s.level || 'N5') === jpReadLvl);
+  const done = all.filter(s => isJpStoryDone(s.id)).length;
+  const pct = all.length ? Math.round((done / all.length) * 100) : 0;
   app.innerHTML = `
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
   <div class="row-between">
     <div>
-      <h1>🇯🇵 Чтение JLPT N5 (${list.length} историй)</h1>
-      <div class="muted">Короткие японские истории с хираганой, ромадзи, переводом и кликом по словам</div>
+      <h1>🇯🇵 Чтение JLPT N5–N3 (${all.length} историй)</h1>
+      <div class="muted">Японские истории по уровням N5, N4 и N3 с хираганой, ромадзи, переводом и кликом по словам</div>
     </div>
-    ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
+    <div class="btns">
+      ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
+      <div class="lvl-switch">
+        ${['all', 'N5', 'N4', 'N3'].map(lv => `<button class="lvl-tab ${jpReadLvl === lv ? 'active' : ''}" data-act="jpr-lvl" data-lvl="${lv}">${lv === 'all' ? `Все (${all.length})` : lv}</button>`).join('')}
+      </div>
+    </div>
   </div>
   <section class="goal-card gr-hero">
     <div class="goal-head">
-      <div class="goal-title">🇯🇵 Прочитано <b>${done}</b> из <b>${list.length}</b> историй (${pct}%)</div>
+      <div class="goal-title">🇯🇵 Прочитано <b>${done}</b> из <b>${all.length}</b> историй (${pct}%)</div>
     </div>
     <div class="goal-bar"><div style="width:${pct}%"></div></div>
   </section>
@@ -593,7 +602,7 @@ function renderJpReadingList() {
       <a class="gr-card ${isJpStoryDone(s.id) ? 'is-done' : ''}" href="#/jp-reading/${s.id}">
         <div class="gr-card-top">
           <span class="gr-num">${esc(s.icon || '🇯🇵')} #${s.id}</span>
-          <span class="badge ${isJpStoryDone(s.id) ? 'review' : 'new'}">${isJpStoryDone(s.id) ? '✓ Прочитано' : 'JLPT N5'}</span>
+          <span class="badge ${isJpStoryDone(s.id) ? 'review' : 'new'}">${isJpStoryDone(s.id) ? '✓ Прочитано' : `JLPT ${esc(s.level || 'N5')}`}</span>
         </div>
         <div class="gr-jp">${esc(s.title)}</div>
         <div class="gr-meaning">${esc(exField(s, 'titleRu', 'titleKk'))}</div>
@@ -791,6 +800,7 @@ const extraActions = {
     } else setupKanjiQ();
     renderKanjiQuiz();
   },
+  'jpr-lvl': el => { jpReadLvl = el.dataset.lvl || 'all'; renderJpReadingList(); },
   'jpr-done': el => {
     const id = Number(el.dataset.id);
     const m = jpReadDoneMap();
