@@ -4,6 +4,10 @@ let songFilter = 'all';
 let songTab = 'vocab'; // 'vocab' | 'slang' | 'builder' | 'lyrics'
 let songBuilder = null;
 let songWordPopup = null;
+let albumOpen = { id: null, showTr: false, popup: null };
+
+function allAlbums() { return window.MANKIZ_ALBUMS || []; }
+function findAlbum(id) { return allAlbums().find(a => a.id === id); }
 
 const isSongKk = () => (typeof gramLang === 'function' ? gramLang() === 'kk' : false);
 const sField = (obj, ruK, kkK) => (isSongKk() && obj?.[kkK] ? obj[kkK] : (obj?.[ruK] || obj?.[kkK] || ''));
@@ -119,6 +123,33 @@ function renderSongsList() {
       <button class="btn primary" data-act="song-new-modal">${esc(t('songs_add_btn'))}</button>
     </div>
   </div>
+
+  ${allAlbums().length ? `
+  <div class="sec-head" style="margin-top:18px"><h2>💿 Альбомы · Изучай историю альбомов на английском</h2></div>
+  <div class="album-grid">
+    ${allAlbums().map(a => {
+      const tracks = (a.trackIds || []).map(id => findSong(id)).filter(Boolean);
+      const doneT = tracks.filter(tr => isSongDone(tr.id)).length;
+      const thumb = a.coverYtId ? `https://i.ytimg.com/vi/${esc(a.coverYtId)}/hqdefault.jpg` : '';
+      return `
+      <a class="album-card" href="#/album/${esc(a.id)}">
+        <div class="album-cover" style="${thumb ? `background-image:url('${thumb}')` : ''}">
+          <span class="badge new">💿 ${esc(a.year)} · ${esc(a.level)}</span>
+        </div>
+        <div class="album-info">
+          <div class="song-artist">${esc(a.artist)} · ${esc(a.genre)}</div>
+          <div class="album-title">${esc(a.title)}</div>
+          <p class="muted" style="margin:6px 0 10px;font-size:.88rem">${esc((a.story?.[0]?.en || '').slice(0, 130))}…</p>
+          <div class="album-foot">
+            <span>🎵 ${tracks.length} треков · 📖 English Story</span>
+            <span class="badge ${doneT === tracks.length && tracks.length ? 'review' : 'new'}">${doneT}/${tracks.length}</span>
+          </div>
+        </div>
+      </a>`;
+    }).join('')}
+  </div>` : ''}
+
+  <div class="sec-head" style="margin-top:22px"><h2>🎵 Все треки</h2></div>
 
   <div class="gr-filters">
     <div class="gr-cats">
@@ -582,4 +613,157 @@ const songActions = {
     if (typeof playSfx === 'function') playSfx(ok ? 'ok' : 'flip');
     toast(ok ? `«${songWordPopup.word}» → 🎵 Слова из песен` : 'Слово уже в колоде');
   },
+  'album-tr': () => { albumOpen.showTr = !albumOpen.showTr; renderAlbumPage(albumOpen.id); },
+  'album-word': el => {
+    const a = findAlbum(el.dataset.id);
+    if (!a) return;
+    const raw = el.dataset.w;
+    const clean = String(raw || '').toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, '');
+    const kv = (a.keyVocab || []).find(v => v.w.toLowerCase() === clean || v.w.toLowerCase().split(/\s+/).includes(clean));
+    const info = kv
+      ? { word: kv.w, pos: kv.pos, ru: sField(kv, 'ru', 'kk'), ex: kv.ex }
+      : lookupWordInBuiltins(raw, null);
+    if (!info) return;
+    albumOpen.popup = info;
+    speak(info.word, 'en-US');
+    renderAlbumPage(a.id);
+  },
+  'album-pop-close': () => { albumOpen.popup = null; renderAlbumPage(albumOpen.id); },
+  'album-pop-add': () => {
+    if (!albumOpen.popup) return;
+    const p = albumOpen.popup;
+    const ok = addSongWordToDeck(p.word, p.ru || p.word, p.pos, p.ex, 'en-US');
+    if (typeof playSfx === 'function') playSfx(ok ? 'ok' : 'flip');
+    toast(ok ? `«${p.word}» → 🎵 Слова из песен` : 'Слово уже в колоде');
+    renderAlbumPage(albumOpen.id);
+  },
+  'album-add-kv': el => {
+    const a = findAlbum(el.dataset.id);
+    const kv = a?.keyVocab?.[Number(el.dataset.i)];
+    if (!kv) return;
+    const ok = addSongWordToDeck(kv.w, sField(kv, 'ru', 'kk'), kv.pos, kv.ex, 'en-US');
+    if (typeof playSfx === 'function') playSfx(ok ? 'ok' : 'flip');
+    toast(ok ? `«${kv.w}» → 🎵 Слова из песен` : 'Слово уже в колоде');
+    renderAlbumPage(a.id);
+  },
 };
+
+function renderAlbumClickable(text, albumId) {
+  return String(text || '').split(/(\s+)/).map(tok => {
+    if (!tok.trim()) return tok;
+    return `<span class="read-w" data-act="album-word" data-id="${esc(albumId)}" data-w="${esc(tok)}">${esc(tok)}</span>`;
+  }).join('');
+}
+
+function renderAlbumPage(albumId) {
+  const app = $('#app');
+  const a = findAlbum(albumId);
+  if (!a) { location.hash = '#/songs'; return; }
+  if (albumOpen.id !== a.id) albumOpen = { id: a.id, showTr: false, popup: null };
+  const tracks = (a.trackIds || []).map(id => findSong(id)).filter(Boolean);
+  const doneT = tracks.filter(tr => isSongDone(tr.id)).length;
+  const thumb = a.coverYtId ? `https://i.ytimg.com/vi/${esc(a.coverYtId)}/hqdefault.jpg` : '';
+  const fullEn = (a.story || []).map(s => `${s.headingEn}. ${s.en}`).join(' ');
+  const pop = albumOpen.popup;
+
+  app.innerHTML = `
+  <a href="#/songs" class="back">← Все песни и альбомы</a>
+
+  <section class="panel album-hero">
+    <div class="album-hero-cover" style="${thumb ? `background-image:url('${thumb}')` : ''}"></div>
+    <div class="album-hero-body">
+      <div class="lib-pill">💿 ALBUM · ${esc(a.year)} · ${esc(a.level)}</div>
+      <h1 style="margin:6px 0 4px">${esc(a.title)}</h1>
+      <div class="muted" style="font-size:1rem"><b>${esc(a.artist)}</b> · ${esc(a.label || '')} · ${esc(a.genre || '')}</div>
+      <div class="album-facts">
+        ${(a.facts || []).map(f => `<div class="album-fact"><span>${esc(f.label)}</span><b>${esc(f.value)}</b></div>`).join('')}
+      </div>
+      <div class="read-toolbar" style="margin-top:12px">
+        <button class="btn primary small" data-act="speak-text" data-t="${esc(fullEn)}" data-lang="en-US">🔊 Listen to Album Story</button>
+        <button class="btn small ${albumOpen.showTr ? 'primary' : ''}" data-act="album-tr">👁 ${albumOpen.showTr ? 'Скрыть перевод' : 'Показать перевод RU/ҚАЗ'}</button>
+        ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
+      </div>
+    </div>
+  </section>
+
+  ${pop ? `
+  <div class="read-popup" style="margin-top:14px">
+    <div class="read-popup-top">
+      <div class="read-popup-word">
+        <b>${esc(pop.word)}</b>
+        ${pop.pos ? `<span class="meta-pill">${esc(pop.pos)}</span>` : ''}
+        <button class="icon-btn" data-act="speak-text" data-t="${esc(pop.word)}" data-lang="en-US">🔊</button>
+      </div>
+      <button class="icon-btn" data-act="album-pop-close">✕</button>
+    </div>
+    <div style="margin:6px 0">${pop.ru ? esc(pop.ru) : '<span class="muted">Слово не найдено в словаре</span>'}</div>
+    ${pop.ex ? `<div class="muted" style="font-size:.86rem">${esc(pop.ex)}</div>` : ''}
+    <div class="btns" style="margin-top:8px">
+      <button class="btn primary small" data-act="album-pop-add">+ В колоду песен</button>
+    </div>
+  </div>` : ''}
+
+  <div class="panel" style="margin-top:16px">
+    <div class="row-between">
+      <h2 style="margin:0">📖 The Story Behind the Album (Read in English)</h2>
+      <span class="muted" style="font-size:.84rem">Нажмите на любое слово для перевода</span>
+    </div>
+    ${(a.story || []).map(sec => `
+      <div class="album-story-sec">
+        <h3>${esc(sec.headingEn)}</h3>
+        <p class="album-story-en">${renderAlbumClickable(sec.en, a.id)}</p>
+        ${albumOpen.showTr ? `<p class="muted" style="margin-top:6px">${esc(sField(sec, 'ru', 'kk'))}</p>` : ''}
+      </div>`).join('')}
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <div class="row-between">
+      <h2 style="margin:0">🎵 Tracklist (${doneT}/${tracks.length})</h2>
+      <span class="muted">Нажмите на трек, чтобы открыть видео, слова и тренажёр</span>
+    </div>
+    <div class="album-tracklist">
+      ${tracks.map((tr, i) => {
+        const done = isSongDone(tr.id);
+        return `
+        <a class="album-track-row ${done ? 'is-done' : ''}" href="#/songs/${esc(tr.id)}">
+          <span class="album-track-num">${tr.trackNo || (i + 1)}</span>
+          <div class="album-track-main">
+            <b>${esc(tr.title)}</b>
+            <small class="muted">${esc(sField(tr, 'summary', 'summaryKk'))}</small>
+          </div>
+          <div class="album-track-meta">
+            <span class="badge ${done ? 'review' : 'new'}">${done ? '✓' : esc(tr.level)}</span>
+            <span class="btn small primary">▶ Учить</span>
+          </div>
+        </a>`;
+      }).join('')}
+    </div>
+  </div>
+
+  ${(a.keyVocab || []).length ? `
+  <div class="panel" style="margin-top:16px">
+    <h2 style="margin:0 0 12px">✨ Key Vocabulary from the Album Story</h2>
+    <div class="lib-word-list">
+      ${a.keyVocab.map((v, idx) => {
+        const saved = isWordInSongsDeck(v.w, 'en-US');
+        return `
+        <div class="lib-word-card">
+          <div class="lib-word-head">
+            <div class="lib-word-main">
+              <span class="lib-w">${esc(v.w)}</span>
+              ${v.pos ? `<span class="meta-pill">${esc(v.pos)}</span>` : ''}
+              <button class="icon-btn" data-act="speak-text" data-t="${esc(v.w)}" data-lang="en-US">🔊</button>
+            </div>
+            <div class="lib-word-right">
+              <div class="lib-ru">${esc(sField(v, 'ru', 'kk'))}</div>
+              <button class="btn small ${saved ? '' : 'primary'}" data-act="album-add-kv" data-id="${esc(a.id)}" data-i="${idx}">${saved ? '✓ В колоде' : '+ Учить'}</button>
+            </div>
+          </div>
+          ${v.ex ? `<div class="lib-usage"><div class="lib-ex">${esc(v.ex)}</div></div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>` : ''}`;
+
+  enhanceButtons(app);
+}

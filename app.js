@@ -2224,6 +2224,9 @@ function render() {
     currentRoute = 'reading';
     if (p1) renderReadingStory(p1);
     else renderReadingList();
+  } else if (name === 'album' && typeof renderAlbumPage === 'function') {
+    currentRoute = 'songs';
+    renderAlbumPage(p1);
   } else if (name === 'songs' && typeof renderSongsList === 'function') {
     currentRoute = 'songs';
     if (p1) renderSongPage(p1, false);
