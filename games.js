@@ -65,14 +65,27 @@ function gameTargetWord(card) {
   return cleanWord(card.front).split(',')[0].trim();
 }
 
-const activeDeckCards = deckId => deckCards(deckId).filter(c => c.state !== 'known');
+const activeDeckCards = deckId => {
+  const all = deckCards(deckId);
+  const nonKnown = all.filter(c => c.state !== 'known');
+  return nonKnown.length ? nonKnown : all;
+};
 
-// чаще показываем слабые слова (кроме помеченных «Знаю»)
+// чаще показываем слабые и неизученные слова; если их не хватает — добираем из «Знаю», чтобы игры всегда работали
 function pickWords(deckId, n, filterFn) {
   const score = c => (c.state === 'new' ? 1 : isLearn(c) ? 0 : 2) + Math.min(c.interval, 30) / 30 - c.lapses * 0.3 + Math.random() * 1.5;
-  let pool = activeDeckCards(deckId);
-  if (filterFn) pool = pool.filter(filterFn);
-  return [...pool].sort((a, b) => score(a) - score(b)).slice(0, n);
+  const all = deckCards(deckId);
+  let active = all.filter(c => c.state !== 'known');
+  let known = all.filter(c => c.state === 'known');
+  if (filterFn) {
+    active = active.filter(filterFn);
+    known = known.filter(filterFn);
+  }
+  const picked = [...active].sort((a, b) => score(a) - score(b)).slice(0, n);
+  if (picked.length < n && known.length) {
+    picked.push(...shuffle(known).slice(0, n - picked.length));
+  }
+  return picked;
 }
 
 function bestText(deckId, mode) {
@@ -86,13 +99,13 @@ function bestText(deckId, mode) {
 }
 
 function modeReady(d, m) {
-  const act = activeDeckCards(d.id).length;
-  const tot = deckCards(d.id).length;
-  if (m.id === 'cloze') return activeDeckCards(d.id).some(c => c.example) && tot >= 4;
-  if (m.id === 'sentence') return activeDeckCards(d.id).some(c => c.example && c.exampleRu);
-  if (m.id === 'quiz' || m.id === 'sprint' || m.id === 'survival') return act >= 1 && tot >= 4;
-  if (m.id === 'tf') return act >= 1 && tot >= 2;
-  return act >= m.min;
+  const all = deckCards(d.id);
+  const tot = all.length;
+  if (m.id === 'cloze') return all.some(c => c.example) && tot >= 4;
+  if (m.id === 'sentence') return all.some(c => c.example && c.exampleRu);
+  if (m.id === 'quiz' || m.id === 'sprint' || m.id === 'survival') return tot >= 4;
+  if (m.id === 'tf') return tot >= 2;
+  return tot >= m.min;
 }
 
 function modesGrid(d) {
@@ -126,12 +139,12 @@ function startGame(deckId, mode, words) {
   stopGame();
   const d = getDeck(deckId), m = modeOf(mode);
   if (!d || !m || mode === 'cards') { location.hash = d ? `#/deck/${deckId}` : '#/'; return; }
-  const all = activeDeckCards(deckId);
+  const all = deckCards(deckId);
   if (!modeReady(d, m)) {
     $('#app').innerHTML = `
       <a href="#/deck/${deckId}" class="back">← ${esc(d.name)}</a>
       <div class="panel done"><div class="big-emoji">🎉</div><h2>Недостаточно слов для игры</h2>
-      <p class="muted">Для режима «${m.name}» нужно больше слов на изучении (слова с отметкой «Знаю» пропускаются). Сейчас на изучении: ${all.length}.</p>
+      <p class="muted">Для режима «${m.name}» нужно больше слов в колоде. Сейчас слов: ${all.length}.</p>
       <div class="btns"><a class="btn primary" href="#/deck/${deckId}">К колоде</a></div></div>`;
     enhanceButtons($('#app'));
     return;

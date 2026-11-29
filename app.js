@@ -428,6 +428,7 @@ function deckHead(d) {
       <span class="cnt review" title="Повторить">${c.review}</span>
     </div>
     <div class="btns">
+      ${c.known ? `<button class="btn" data-act="deck-unmark-all" data-id="${d.id}" title="Вернуть все слова из «Знаю» обратно в изучение">↩ Вернуть «Знаю» (${c.known})</button>` : ''}
       <button class="btn" data-act="import" data-id="${d.id}">📥 Импорт CSV / список</button>
       <button class="btn" data-act="export-csv" data-id="${d.id}">📤 Экспорт CSV</button>
       <button class="btn" data-act="deck-settings" data-id="${d.id}">⚙ Настройки</button>
@@ -818,9 +819,29 @@ function shuffleArr(arr) {
 }
 
 function getQuizletPool(deckId) {
-  if (deckId === 'all') return db.cards.filter(c => c.state !== 'known');
+  if (deckId === 'all') {
+    const nonK = db.cards.filter(c => c.state !== 'known');
+    return nonK.length ? nonK : [...db.cards];
+  }
   if (deckId === 'hard') return hardCards();
-  return deckCards(deckId).filter(c => c.state !== 'known');
+  const all = deckCards(deckId);
+  const nonK = all.filter(c => c.state !== 'known');
+  return nonK.length ? nonK : all;
+}
+
+function deckUnmarkAllKnown(deckId) {
+  const cs = deckId === 'all' ? db.cards : deckCards(deckId);
+  let n = 0;
+  cs.forEach(c => {
+    if (c.state === 'known') {
+      const d = getDeck(c.deckId);
+      if (d) unmarkWordKnown(d.lang, c.front);
+      else c.state = 'new';
+      n++;
+    }
+  });
+  save();
+  return n;
 }
 
 function startQuizlet(deckId, customCards) {
@@ -953,6 +974,7 @@ function renderQuizlet() {
   if (qz.idx >= total) {
     const acc = Math.round((qz.knownCards.length / total) * 100);
     const emoji = qz.againCards.length === 0 ? '🏆' : acc >= 70 ? '🎉' : '💪';
+    const hasKnownInDeck = qz.deckId !== 'hard' && (qz.deckId === 'all' ? db.cards : deckCards(qz.deckId)).some(c => c.state === 'known');
     app.innerHTML = top + `
     <div class="panel done">
       <div class="big-emoji">${emoji}</div>
@@ -963,6 +985,7 @@ function renderQuizlet() {
         ${qz.againCards.length ? `<button class="btn primary big" data-act="qz-retry-again">↻ Повторить сложные (${qz.againCards.length})</button>` : ''}
         <button class="btn ${qz.againCards.length ? '' : 'primary big'}" data-act="qz-restart-shuf">🔀 Всё заново вперемешку</button>
         ${qz.knownCards.length ? `<button class="btn know-action" data-act="qz-save-known">★ Перенести ${qz.knownCards.length} в «Знаю» навсегда</button>` : ''}
+        ${hasKnownInDeck ? `<button class="btn" data-act="deck-unmark-all" data-id="${qz.deckId}" data-restart="1">↩ Вернуть «Знаю» в изучение</button>` : ''}
         <a class="btn" href="${backHref}">Назад</a>
       </div>
     </div>`;
@@ -1565,6 +1588,15 @@ const actions = {
   'qz-forever': qzKnowForever,
   'qz-retry-again': () => qz && startQuizlet(qz.deckId, qz.againCards),
   'qz-restart-shuf': () => { if (!qz) return; db.settings.shuffleStudy = true; save(); startQuizlet(qz.deckId); },
+  'deck-unmark-all': el => {
+    const id = el.dataset.id;
+    const n = deckUnmarkAllKnown(id);
+    if (typeof playSfx === 'function') playSfx('flip');
+    toast(n ? `Возвращено в изучение: ${n}` : 'Нет слов с отметкой «Знаю»');
+    if (el.dataset.restart) startQuizlet(id);
+    else if (currentRoute === 'deck') refreshDeck(id);
+    else render();
+  },
   'qz-save-known': () => {
     if (!qz || !qz.knownCards.length) return;
     qz.knownCards.forEach(c => {
