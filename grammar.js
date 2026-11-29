@@ -1,6 +1,6 @@
 'use strict';
 /* ================== Грамматика (English A1–B2 + JLPT N5) и Тренажёры ================== */
-let grState = { en: { filter: 'all', q: '', onlyTodo: false }, jp: { filter: 'all', q: '', onlyTodo: false } };
+let grState = { en: { filter: 'all', q: '', onlyTodo: false }, jp: { level: 'all', filter: 'all', q: '', onlyTodo: false } };
 let grLessonQuiz = { course: null, id: null, picked: null };
 let grTrain = null;
 
@@ -155,6 +155,14 @@ function renderGrammarList(course = 'jp') {
   </section>
 
   <div class="gr-filters">
+    ${!isEn ? `
+    <div class="gr-cats" style="margin-bottom:4px">
+      <button class="lvl-tab ${(st.level || 'all') === 'all' ? 'active' : ''}" data-act="gr-jplvl" data-lvl="all">Все N5–N3 (${total})</button>
+      ${['N5', 'N4', 'N3'].map(lv => {
+        const cnt = data.lessons.filter(l => (l.level || 'N5') === lv).length;
+        return `<button class="lvl-tab ${st.level === lv ? 'active' : ''}" data-act="gr-jplvl" data-lvl="${lv}">${lv} (${cnt})</button>`;
+      }).join('')}
+    </div>` : ''}
     <div class="gr-cats">
       <button class="lvl-tab ${st.filter === 'all' ? 'active' : ''}" data-act="gr-cat" data-course="${course}" data-cat="all">${esc(t('all_filter', { n: total }))}</button>
       ${groups.map(g => {
@@ -189,6 +197,7 @@ function drawGrammarCards(course) {
   const q = (st.q || '').trim().toLowerCase();
 
   const list = data.lessons.filter(l => {
+    if (!isEn && st.level && st.level !== 'all' && (l.level || 'N5') !== st.level) return false;
     if (st.filter !== 'all' && l[filterKey] !== st.filter) return false;
     if (st.onlyTodo && isGrammarDone(course, l.id)) return false;
     if (!q) return true;
@@ -647,6 +656,10 @@ const grammarActions = {
     const course = el.dataset.course || 'jp';
     grState[course].filter = el.dataset.cat;
     renderGrammarList(course);
+  },
+  'gr-jplvl': el => {
+    grState.jp.level = el.dataset.lvl;
+    renderGrammarList('jp');
   },
   'gr-todo': el => {
     const course = el.dataset.course || 'jp';

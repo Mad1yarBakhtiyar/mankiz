@@ -1690,3 +1690,57 @@ a.mini-stat:hover { border-color: var(--accent); transform: translateY(-2px); }
   .kanji-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .ach-grid { grid-template-columns: 1fr; }
 }
+
+/* ================== Конструктор слов из кандзи (電 + 車 = 電車) ================== */
+.kb-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.kb-card { padding: 18px; }
+.kb-eq {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.kb-part, .kb-result {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 10px 14px; border-radius: 14px;
+  background: var(--panel2); border: 1px solid var(--border); min-width: 82px;
+}
+.kb-result {
+  background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.42);
+  padding: 10px 18px; min-width: 120px;
+}
+.kb-part-k, .kb-res-w { font-size: 1.65rem; font-weight: 900; line-height: 1.15; }
+.kb-part-r, .kb-res-r { font-size: .78rem; color: var(--accent2); margin-top: 2px; font-weight: 600; }
+.kb-part-m, .kb-res-m { font-size: .82rem; color: var(--muted); margin-top: 2px; }
+.kb-res-m { color: var(--text); font-weight: 700; }
+.kb-op { font-size: 1.4rem; font-weight: 900; color: var(--accent); padding: 0 2px; }
+.kb-logic {
+  margin-top: 12px; padding: 10px 13px; border-radius: 12px;
+  background: var(--bg2); border: 1px solid var(--border);
+  font-size: .92rem; line-height: 1.45;
+}
+.kb-ex { margin-top: 10px; font-size: .92rem; color: var(--text); }
+
+.kb-slots { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0; flex-wrap: wrap; }
+.kb-slot {
+  width: 66px; height: 66px; border-radius: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.9rem; font-weight: 900; color: var(--muted);
+  background: var(--panel2); border: 2px dashed var(--border2);
+}
+.kb-slot.filled {
+  border-style: solid; border-color: var(--accent); color: var(--text);
+  background: rgba(16, 185, 129, 0.14); cursor: pointer;
+}
+.kb-bank {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px; margin-top: 16px;
+}
+.kb-tile {
+  appearance: none; cursor: pointer; font: inherit; color: var(--text);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 12px 8px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--border2);
+  box-shadow: 0 3px 0 var(--border); transition: transform .1s, border-color .15s, opacity .15s;
+}
+.kb-tile:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+.kb-tile.used { opacity: .22; pointer-events: none; box-shadow: none; }
+.kb-tile-k { font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
+.kb-tile-m { font-size: .76rem; color: var(--muted); text-align: center; }

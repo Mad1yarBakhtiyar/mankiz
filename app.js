@@ -1624,7 +1624,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {});
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {}, typeof kbActions !== 'undefined' ? kbActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -2177,6 +2177,9 @@ function render() {
   } else if (name === 'mistakes' && typeof renderMistakes === 'function') {
     currentRoute = 'mistakes';
     renderMistakes();
+  } else if (name === 'kanji-build' && typeof renderKanjiBuild === 'function') {
+    currentRoute = 'kanji-build';
+    renderKanjiBuild();
   } else if (name === 'kanji' && typeof renderKanji === 'function') {
     currentRoute = 'kanji';
     renderKanji();

@@ -254,13 +254,14 @@ function sectionTiles() {
   return {
     decks: hubTile({ href: '#/decks', emoji: '🗂', title: t('tile_decks'), desc: t('tile_decks_d'), tone: 't1', meta: `${db.decks.length}` }),
     oxford: hubTile({ href: '#/library/oxford-3000', emoji: '🇬🇧', title: t('tile_oxford'), desc: t('tile_oxford_d'), tone: 't2' }),
-    jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: '🇯🇵', title: t('tile_jlpt'), desc: t('tile_jlpt_d'), tone: 't3' }),
+    jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: '🇯🇵', title: 'JLPT N5–N3', desc: '965 японских слов', tone: 't3' }),
     reading: hubTile({ href: '#/reading', emoji: '📖', title: t('tile_read'), desc: t('tile_read_d'), tone: 't4', meta: t('done_of', { done: rDone, total: rd.stories.length }), pct: pct(rDone, rd.stories.length) }),
     jpRead: hubTile({ href: '#/jp-reading', emoji: '⛩️', title: 'Чтение N5 (JP)', desc: '20 японских историй', tone: 't3', meta: t('done_of', { done: jpRDone, total: 20 }), pct: pct(jpRDone, 20) }),
     songs: hubTile({ href: '#/songs', emoji: '🎧', title: t('tile_songs'), desc: t('tile_songs_d'), tone: 't5', meta: t('done_of', { done: sDone, total: songs.length }), pct: pct(sDone, songs.length) }),
     grEn: hubTile({ href: '#/grammar/en', emoji: '📐', title: t('tile_gr_en'), desc: t('tile_gr_en_d'), tone: 't6', meta: t('done_of', { done: enDone, total: enTot }), pct: pct(enDone, enTot) }),
-    grJp: hubTile({ href: '#/grammar/jp', emoji: '🇯🇵', title: t('tile_gr_jp'), desc: t('tile_gr_jp_d'), tone: 't7', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
-    kanji: hubTile({ href: '#/kanji', emoji: '漢', title: '100 Кандзи N5', desc: 'Чтения, мнемоника и тест', tone: 't8', meta: t('done_of', { done: kDone, total: 100 }), pct: pct(kDone, 100) }),
+    grJp: hubTile({ href: '#/grammar/jp', emoji: '🇯🇵', title: 'Грамматика N5–N3', desc: '140 уроков японского', tone: 't7', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
+    kanji: hubTile({ href: '#/kanji', emoji: '漢', title: 'Кандзи N5–N3', desc: '220 иероглифов + тест', tone: 't8', meta: t('done_of', { done: kDone, total: 220 }), pct: pct(kDone, 220) }),
+    kanjiBuild: hubTile({ href: '#/kanji-build', emoji: '🧩', title: 'Слова из кандзи', desc: '電 + 車 = 電車 · 60 формул', tone: 't1', meta: '60' }),
     kana: hubTile({ href: '#/kana', emoji: 'あ', title: t('tile_kana'), desc: t('tile_kana_d'), tone: 't8' }),
     test: hubTile({ href: '#/test', emoji: '🎯', title: 'Тест уровня', desc: db.profile?.level ? `Ваш уровень: ${db.profile.level}` : 'Определить A1–B2 за 2 мин', tone: 't1' }),
     mistakes: hubTile({ href: '#/mistakes', emoji: '🩺', title: 'Ошибки', desc: 'Работа над слабыми местами', tone: 't5', meta: `${mistCnt}` }),
@@ -446,7 +447,7 @@ function viewLearnHub() {
   <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.mistakes}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_alpha'))}</h2></div>
-  <section class="hub-grid">${tiles.kanji}${tiles.kana}</section>
+  <section class="hub-grid">${tiles.kanjiBuild}${tiles.kanji}${tiles.kana}</section>
 
   <div class="panel lib-search-box" style="margin-top:28px">
     <h3>${esc(t('lib_search_title'))}</h3>

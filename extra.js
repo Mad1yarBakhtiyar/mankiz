@@ -366,6 +366,7 @@ function renderMistakeSession() {
 
 /* ================== 4. 100 Кандзи JLPT N5 (#/kanji) ================== */
 let kanjiFilter = 'all';
+let kanjiLvl = 'all';
 let kanjiQuiz = null;
 
 function kanjiData() {
@@ -381,17 +382,18 @@ function renderKanji() {
   const items = data.items || [];
   const doneCnt = items.filter(x => isKanjiDone(x.id)).length;
   const pct = items.length ? Math.round((doneCnt / items.length) * 100) : 0;
-  const filtered = kanjiFilter === 'all' ? items : items.filter(x => x.cat === kanjiFilter);
+  const filtered = items.filter(x => (kanjiLvl === 'all' || (x.level || 'N5') === kanjiLvl) && (kanjiFilter === 'all' || x.cat === kanjiFilter));
 
   app.innerHTML = `
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
   <div class="row-between">
     <div>
-      <h1>漢 100 кандзи JLPT N5</h1>
-      <div class="muted">Базовые иероглифы N5 с чтениями он/кун, мнемоникой, озвучкой и тренажёром</div>
+      <h1>漢 Кандзи JLPT N5–N3 (${items.length})</h1>
+      <div class="muted">Иероглифы N5, N4 и N3 с чтениями он/кун, мнемоникой, озвучкой и тренажёром</div>
     </div>
     <div class="btns">
       ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
+      <a class="btn" href="#/kanji-build">🧩 Формулы слов</a>
       <button class="btn primary" data-act="kanji-start-quiz">🎯 Тренажёр кандзи</button>
     </div>
   </div>
@@ -404,6 +406,13 @@ function renderKanji() {
   </section>
 
   <div class="gr-filters">
+    <div class="gr-cats">
+      <button class="lvl-tab ${kanjiLvl === 'all' ? 'active' : ''}" data-act="kanji-lvl" data-l="all">Все уровни (${items.length})</button>
+      ${['N5', 'N4', 'N3'].map(lv => {
+        const cnt = items.filter(x => (x.level || 'N5') === lv).length;
+        return `<button class="lvl-tab ${kanjiLvl === lv ? 'active' : ''}" data-act="kanji-lvl" data-l="${lv}">${lv} (${cnt})</button>`;
+      }).join('')}
+    </div>
     <div class="gr-cats">
       <button class="lvl-tab ${kanjiFilter === 'all' ? 'active' : ''}" data-act="kanji-cat" data-c="all">Все (${items.length})</button>
       ${(data.categories || []).map(c => {
@@ -743,6 +752,7 @@ const extraActions = {
     renderMistakeSession();
   },
   'kanji-cat': el => { kanjiFilter = el.dataset.c; renderKanji(); },
+  'kanji-lvl': el => { kanjiLvl = el.dataset.l; renderKanji(); },
   'kanji-open': el => openKanjiModal(el.dataset.id),
   'kanji-toggle': el => {
     const id = Number(el.dataset.id);
