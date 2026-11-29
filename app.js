@@ -243,15 +243,14 @@ function speak(text, lang, rate = 0.9) {
 
 /* ================== Тема (тёмная / светлая) ================== */
 function applyTheme(theme) {
-  const t = theme === 'light' ? 'light' : 'dark';
-  if (document.documentElement?.dataset) document.documentElement.dataset.theme = t;
+  const th = theme === 'light' ? 'light' : 'dark';
+  if (document.documentElement?.dataset) document.documentElement.dataset.theme = th;
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#F5F4EF' : '#0B0B0D');
-  const btn = $('#theme-btn');
-  if (btn) {
-    btn.textContent = t === 'light' ? '🌙' : '☀️';
-    btn.title = t === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
-  }
+  if (meta) meta.setAttribute('content', th === 'light' ? '#F5F4EF' : '#0B0B0D');
+  document.querySelectorAll('.theme-btn').forEach(btn => {
+    btn.textContent = th === 'light' ? '🌙' : '☀️';
+    btn.title = th === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
+  });
 }
 
 /* ================== Распознавание речи (проверка произношения) ================== */
@@ -344,6 +343,7 @@ function chart() {
 }
 
 function viewHome() {
+  if (typeof viewDashboard === 'function') return viewDashboard();
   const items = db.decks.map(d => ({ d, c: deckCounts(d.id) }));
   const dueAll = items.reduce((s, { c }) => s + c.new + c.learn + c.review, 0);
   const hardN = hardCards().length;
@@ -438,7 +438,7 @@ function deckHead(d) {
 
 function viewDeck(d) {
   return `
-  <a href="#/" class="back">← Все колоды</a>
+  <a href="#/decks" class="back">${esc(t('all_decks'))}</a>
   <div id="deck-head">${deckHead(d)}</div>
   <div id="deck-modes">${modesGrid(d)}</div>
   <form id="add-form" class="panel add-form" autocomplete="off">
@@ -2162,12 +2162,13 @@ function render() {
   cleanupSwipe();
   stopSpeechRec();
   if (typeof applyStaticI18n === 'function') applyStaticI18n();
+  if (typeof renderNav === 'function') renderNav(navKeyFor(name));
   const app = $('#app');
-  const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage' || name === 'grammar' || name === 'songs' || name === 'reading') ? 'library' : name === 'known' ? 'known' : 'home';
-  document.querySelectorAll('[data-nav]').forEach(a =>
-    a.classList.toggle('active', a.dataset.nav === activeNav));
 
-  if (name === 'quizlet') {
+  if (name === 'decks' && typeof viewDecks === 'function') {
+    currentRoute = 'decks';
+    app.innerHTML = viewDecks();
+  } else if (name === 'quizlet') {
     currentRoute = 'quizlet';
     startQuizlet(p1);
   } else if (name === 'reading' && typeof renderReadingList === 'function') {
@@ -2204,7 +2205,8 @@ function render() {
     currentRoute = 'library';
     const course = p1 ? findCourse(p1) : null;
     if (!course) {
-      app.innerHTML = viewLibraryRoot(); mountLibraryRoot();
+      app.innerHTML = typeof viewLearnHub === 'function' ? viewLearnHub() : viewLibraryRoot();
+      mountLibraryRoot();
     } else if (p2 && p3) {
       app.innerHTML = viewLibraryTopic(course, p2, p3); mountLibraryTopic(course, p2, p3);
     } else if (p2) {

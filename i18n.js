@@ -508,16 +508,11 @@ function applyStaticI18n() {
   setText('.top-nav [data-nav="library"]', 'nav_library');
   setText('.top-nav [data-nav="known"]', 'nav_known');
   setText('.top-nav [data-nav="settings"]', 'nav_settings');
-  setText('.mobile-nav [data-nav="home"] span', 'nav_home');
-  setText('.mobile-nav [data-nav="library"] span', 'nav_courses');
-  setText('.mobile-nav [data-nav="known"] span', 'nav_known');
-  setText('.mobile-nav [data-nav="settings"] span', 'nav_more');
-  const langBtn = $('#lang-btn');
-  if (langBtn) {
-    const info = UI_LANGS.find(x => x[0] === lang) || UI_LANGS[0];
-    langBtn.textContent = info[2];
-    langBtn.title = `${t('lang_title')}: ${info[1]}`;
-  }
+  const info = UI_LANGS.find(x => x[0] === lang) || UI_LANGS[0];
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.textContent = info[2];
+    btn.title = `${t('lang_title')}: ${info[1]}`;
+  });
 }
 
 function cycleUiLang() {
