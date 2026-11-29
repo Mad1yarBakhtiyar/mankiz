@@ -1624,7 +1624,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {});
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -1701,6 +1701,7 @@ function catalogBanner() {
     <div class="btns">
       <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 3000</a>
       <a class="btn" href="#/library/jlpt-n5">🇯🇵 JLPT N5</a>
+      <a class="btn" href="#/songs">${esc(t('songs_btn'))}</a>
       <a class="btn" href="#/grammar/en">${esc(t('grammar_en_btn'))}</a>
       <a class="btn" href="#/grammar/jp">${esc(t('grammar_jp_btn'))}</a>
       <a class="btn" href="#/kana">${esc(t('kana_btn'))}</a>
@@ -1757,6 +1758,15 @@ function viewLibraryRoot() {
       </a>`;
     }).join('')}
   </div>
+
+  <a class="kana-banner" href="#/songs">
+    <div>
+      <div class="lib-pill">🎵 YouTube · The Weeknd & Tame Impala</div>
+      <h3>${esc(t('songs_title'))}</h3>
+      <p class="muted">${esc(t('songs_sub'))}</p>
+    </div>
+    <span class="btn primary">${esc(t('open_btn'))}</span>
+  </a>
 
   <a class="kana-banner" href="#/grammar/en">
     <div>
@@ -2143,13 +2153,17 @@ function render() {
   stopSpeechRec();
   if (typeof applyStaticI18n === 'function') applyStaticI18n();
   const app = $('#app');
-  const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage' || name === 'grammar') ? 'library' : name === 'known' ? 'known' : 'home';
+  const activeNav = name === 'settings' ? 'settings' : (name === 'library' || name === 'kana' || name === 'triage' || name === 'grammar' || name === 'songs') ? 'library' : name === 'known' ? 'known' : 'home';
   document.querySelectorAll('[data-nav]').forEach(a =>
     a.classList.toggle('active', a.dataset.nav === activeNav));
 
   if (name === 'quizlet') {
     currentRoute = 'quizlet';
     startQuizlet(p1);
+  } else if (name === 'songs' && typeof renderSongsList === 'function') {
+    currentRoute = 'songs';
+    if (p1) renderSongPage(p1, false);
+    else renderSongsList();
   } else if (name === 'grammar' && typeof renderGrammarHub === 'function') {
     currentRoute = 'grammar';
     if (p1 === 'en' || p1 === 'jp') {
