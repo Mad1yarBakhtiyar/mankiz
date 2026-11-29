@@ -1710,6 +1710,11 @@ function catalogBanner() {
   </section>`;
 }
 
+function libWordTr(w, lang) {
+  if (lang === 'ja-JP' && w[7] && typeof gramLang === 'function' && gramLang() === 'kk') return w[7];
+  return w[4];
+}
+
 function addTopicDeck(courseId, levelId, topicId, after) {
   const course = findCourse(courseId);
   if (!course) return;
@@ -1721,8 +1726,10 @@ function addTopicDeck(courseId, levelId, topicId, after) {
     const deckName = `${course.flag} ${course.title} · ${levelId} — ${tInfo[1]}`;
     deck = { id: uid(), name: deckName, lang: course.lang, direction: 'forward', sourceKey: topicSourceKey(courseId, levelId, topicId), created: Date.now() };
     db.decks.push(deck);
-    words.forEach(([word, meta, , , ru, ex, exRu]) => {
-      const card = newCard(deck.id, word, ru, ex, meta, exRu);
+    words.forEach(w => {
+      const [word, meta, , , , ex, exRu] = w;
+      const tr = libWordTr(w, course.lang);
+      const card = newCard(deck.id, word, tr, ex, meta, exRu);
       if (isWordKnown(course.lang, word)) card.state = 'known';
       db.cards.push(card);
     });
@@ -1789,9 +1796,9 @@ function viewLibraryRoot() {
 
   <a class="kana-banner" href="#/grammar/jp">
     <div>
-      <div class="lib-pill">🇯🇵 JLPT N5 · 80 уроков</div>
+      <div class="lib-pill">🇯🇵 JLPT N5–N3 · 140 уроков</div>
       <h3>${esc(t('gr_jp_title'))}</h3>
-      <p class="muted">${esc(t('gr_jp_sub', { n: 80 }))}</p>
+      <p class="muted">${esc(t('gr_jp_sub', { n: 140 }))}</p>
     </div>
     <span class="btn primary">${esc(t('open_btn'))}</span>
   </a>
@@ -1825,7 +1832,7 @@ function mountLibraryRoot() {
       const hits = [];
       for (const c of getCourses()) {
         for (const w of c.words) {
-          if (w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q)) {
+          if (w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q) || (w[7] && w[7].toLowerCase().includes(q))) {
             hits.push({ c, w });
             if (hits.length >= 40) break;
           }
@@ -1918,7 +1925,8 @@ function viewLibraryLevel(course, levelId) {
 }
 
 function renderLibWordRow(w, lang, badgeText = '') {
-  const [word, meta, , , ru, ex, exRu] = w;
+  const [word, meta, , , , ex, exRu] = w;
+  const ru = libWordTr(w, lang);
   const showMeta = meta && meta !== word;
   const rm = jaRomaji(meta, word, lang);
   const known = isWordKnown(lang, word);
@@ -1961,6 +1969,7 @@ function viewLibraryTopic(course, levelId, topicId) {
       <div class="muted">${course.flag} ${esc(course.title)} · уровень ${esc(levelId)} · ${words.length} слов</div>
     </div>
     <div class="btns">
+      ${course.lang === 'ja-JP' && typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
       ${deck
         ? `<button class="btn primary big" data-act="choose-study" data-id="${deck.id}">▶ Учить карточки</button>
            <a class="btn big" href="#/deck/${deck.id}">🎮 Игры и колода</a>`
@@ -1983,7 +1992,7 @@ function mountLibraryTopic(course, levelId, topicId) {
   const inp = $('#lib-topic-search');
   const draw = () => {
     const q = (inp?.value || '').trim().toLowerCase();
-    const list = q ? words.filter(w => w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q)) : words;
+    const list = q ? words.filter(w => w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q) || (w[7] && w[7].toLowerCase().includes(q))) : words;
     box.innerHTML = list.length
       ? list.map(w => renderLibWordRow(w, course.lang)).join('')
       : '<div class="empty">Ничего не найдено</div>';
@@ -2086,7 +2095,7 @@ function triageDecide(know) {
   if (!triage || triage.i >= triage.words.length) return;
   const w = triage.words[triage.i];
   if (know) {
-    markWordKnown(triage.course.lang, w[0], w[4], w[1], w[5], w[6]);
+    markWordKnown(triage.course.lang, w[0], libWordTr(w, triage.course.lang), w[1], w[5], w[6]);
     triage.known++;
     if (typeof playSfx === 'function') playSfx('know');
   } else {
@@ -2137,7 +2146,7 @@ function renderTriage() {
     <div class="q">${esc(w[0])} <button class="icon-btn" data-act="speak-text" data-t="${esc(w[0])}" data-lang="${esc(course.lang)}">🔊</button></div>
     ${w[1] && w[1] !== w[0] ? `<div class="fc-reading">${esc(w[1])}${rm ? ` <span class="romaji">(${esc(rm)})</span>` : ''}</div>` : ''}
     <hr>
-    <div class="a">${esc(w[4])}</div>
+    <div class="a">${esc(libWordTr(w, course.lang))}</div>
     ${w[5] ? `<div class="ex">${esc(w[5])}${w[6] ? `<br><span class="muted">${esc(w[6])}</span>` : ''}</div>` : ''}
   </div>
   <div class="answer-bar">
