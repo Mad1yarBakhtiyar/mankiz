@@ -366,7 +366,8 @@ function renderMistakeSession() {
 
 /* ================== 4. 100 Кандзи JLPT N5 (#/kanji) ================== */
 let kanjiFilter = 'all';
-let kanjiLvl = 'all';
+let kanjiLvl = 'N5';
+let kanjiQuery = '';
 let kanjiQuiz = null;
 
 function kanjiData() {
@@ -382,19 +383,25 @@ function renderKanji() {
   const items = data.items || [];
   const doneCnt = items.filter(x => isKanjiDone(x.id)).length;
   const pct = items.length ? Math.round((doneCnt / items.length) * 100) : 0;
-  const filtered = items.filter(x => (kanjiLvl === 'all' || (x.level || 'N5') === kanjiLvl) && (kanjiFilter === 'all' || x.cat === kanjiFilter));
+  const q = (kanjiQuery || '').trim().toLowerCase();
+  const filtered = items.filter(x => {
+    if (kanjiLvl !== 'all' && (x.level || 'N5') !== kanjiLvl) return false;
+    if (!q) return true;
+    return x.k.includes(q) || (x.ru || '').toLowerCase().includes(q) || (x.kk || '').toLowerCase().includes(q)
+      || (x.romaji || '').toLowerCase().includes(q) || (x.on || '').includes(q) || (x.kun || '').includes(q);
+  });
 
   app.innerHTML = `
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
   <div class="row-between">
     <div>
-      <h1>漢 Кандзи JLPT N5–N3 (${items.length})</h1>
-      <div class="muted">Иероглифы N5, N4 и N3 с чтениями он/кун, мнемоникой, озвучкой и тренажёром</div>
+      <h1>漢 Кандзи JLPT N5–N2 (${items.length})</h1>
+      <div class="muted">Полная база иероглифов N5, N4, N3 и N2 с чтениями он/кун, чертами, озвучкой и тренажёром</div>
     </div>
     <div class="btns">
       ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
       <a class="btn" href="#/kanji-build">🧩 Формулы слов</a>
-      <button class="btn primary" data-act="kanji-start-quiz">🎯 Тренажёр кандзи</button>
+      <button class="btn primary" data-act="kanji-start-quiz">🎯 Тренажёр (${kanjiLvl === 'all' ? 'все' : kanjiLvl})</button>
     </div>
   </div>
 
@@ -407,28 +414,27 @@ function renderKanji() {
 
   <div class="gr-filters">
     <div class="gr-cats">
-      <button class="lvl-tab ${kanjiLvl === 'all' ? 'active' : ''}" data-act="kanji-lvl" data-l="all">Все уровни (${items.length})</button>
-      ${['N5', 'N4', 'N3'].map(lv => {
+      ${['N5', 'N4', 'N3', 'N2'].map(lv => {
         const cnt = items.filter(x => (x.level || 'N5') === lv).length;
         return `<button class="lvl-tab ${kanjiLvl === lv ? 'active' : ''}" data-act="kanji-lvl" data-l="${lv}">${lv} (${cnt})</button>`;
       }).join('')}
+      <button class="lvl-tab ${kanjiLvl === 'all' ? 'active' : ''}" data-act="kanji-lvl" data-l="all">Все (${items.length})</button>
     </div>
-    <div class="gr-cats">
-      <button class="lvl-tab ${kanjiFilter === 'all' ? 'active' : ''}" data-act="kanji-cat" data-c="all">Все (${items.length})</button>
-      ${(data.categories || []).map(c => {
-        const cnt = items.filter(x => x.cat === c.id).length;
-        return `<button class="lvl-tab ${kanjiFilter === c.id ? 'active' : ''}" data-act="kanji-cat" data-c="${esc(c.id)}">${c.icon} ${esc(exField(c, 'name', 'nameKk'))} (${cnt})</button>`;
-      }).join('')}
+    <div class="gr-search-row">
+      <input id="kanji-search" placeholder="🔍 Поиск кандзи (иероглиф, чтение, значение)…" value="${esc(kanjiQuery)}">
     </div>
   </div>
 
   <div class="kanji-grid">
-    ${filtered.map(k => `
+    ${filtered.slice(0, 400).map(k => `
       <button class="kanji-cell ${isKanjiDone(k.id) ? 'done' : ''}" data-act="kanji-open" data-id="${k.id}">
         <span class="kanji-char">${esc(k.k)}</span>
         <span class="kanji-ru">${esc(exField(k, 'ru', 'kk'))}</span>
       </button>`).join('')}
-  </div>`;
+  </div>
+  ${filtered.length > 400 ? `<div class="muted" style="text-align:center;margin-top:12px">Показаны первые 400 из ${filtered.length} — выберите уровень или воспользуйтесь поиском</div>` : ''}`;
+  const kinp = $('#kanji-search');
+  if (kinp) kinp.oninput = () => { kanjiQuery = kinp.value; renderKanji(); };
   enhanceButtons(app);
 }
 
@@ -464,7 +470,7 @@ function openKanjiModal(id) {
 
 function startKanjiQuiz() {
   const items = kanjiData().items || [];
-  const pool = kanjiFilter === 'all' ? items : items.filter(x => x.cat === kanjiFilter);
+  const pool = kanjiLvl === 'all' ? items : items.filter(x => (x.level || 'N5') === kanjiLvl);
   const picked = shuffle(pool).slice(0, 10);
   kanjiQuiz = { items: picked, i: 0, correct: 0, pickedOpt: null, opts: [], ans: 0, finished: false };
   setupKanjiQ();
