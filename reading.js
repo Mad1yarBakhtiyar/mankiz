@@ -16,7 +16,7 @@ function readingDoneMap() {
 function isStoryDone(id) { return Boolean(readingDoneMap()[id]); }
 function toggleStoryDone(id) {
   const m = readingDoneMap();
-  if (m[id]) delete m[id]; else m[id] = true;
+  if (m[id]) delete m[id]; else { m[id] = true; if (typeof addXp === 'function') addXp(30); }
   save();
   if (typeof playSfx === 'function') playSfx(m[id] ? 'know' : 'flip');
   return Boolean(m[id]);

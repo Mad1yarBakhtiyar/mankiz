@@ -138,6 +138,9 @@ const ICONS = {
   songs: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   grammar: '<path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8.5 11h7"/>',
   known: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  mistakes: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".7" fill="currentColor"/>',
+  test: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   flame: '<path d="M12 22c4 0 7-2.8 7-7 0-3.5-2.2-5.6-3.6-7.4-.6 1.6-1.6 2.6-2.9 3C12.9 7.4 11.2 4.6 8.5 2c.2 3.1-1.5 5-2.9 6.9A8.3 8.3 0 0 0 5 15c0 4.2 3 7 7 7Z"/>',
 };
@@ -147,10 +150,13 @@ const icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fi
 function navKeyFor(name) {
   if (!name) return 'home';
   if (['decks', 'deck', 'study', 'play', 'quizlet'].includes(name)) return 'decks';
-  if (['library', 'kana', 'triage'].includes(name)) return 'learn';
-  if (name === 'reading') return 'reading';
+  if (['library', 'kana', 'kanji', 'triage'].includes(name)) return 'learn';
+  if (name === 'reading' || name === 'jp-reading') return 'reading';
   if (name === 'songs') return 'songs';
   if (name === 'grammar') return 'grammar';
+  if (name === 'mistakes') return 'mistakes';
+  if (name === 'profile') return 'profile';
+  if (name === 'test') return 'test';
   if (name === 'known') return 'known';
   if (name === 'settings') return 'settings';
   return 'home';
@@ -159,34 +165,45 @@ function navKeyFor(name) {
 function renderNav(activeKey) {
   const side = $('#side-nav');
   const mob = $('#mobile-nav');
+  const mistCnt = typeof totalMistakesCount === 'function' ? totalMistakesCount() : 0;
   const groups = [
     [null, [['home', '#/', 'nav_dash'], ['decks', '#/decks', 'nav_decks'], ['learn', '#/library', 'nav_learn']]],
     ['nav_sec_practice', [['reading', '#/reading', 'nav_reading'], ['songs', '#/songs', 'nav_songs'], ['grammar', '#/grammar', 'nav_grammar']]],
-    ['nav_sec_me', [['known', '#/known', 'nav_known'], ['settings', '#/settings', 'nav_settings']]],
+    ['nav_sec_me', [
+      ['profile', '#/profile', 'Профиль'],
+      ['mistakes', '#/mistakes', mistCnt ? `Ошибки (${mistCnt})` : 'Ошибки'],
+      ['test', '#/test', 'Тест уровня'],
+      ['known', '#/known', 'nav_known'],
+      ['settings', '#/settings', 'nav_settings'],
+    ]],
   ];
+  const lbl = k => (I18N[uiLang()]?.[k] || I18N.ru?.[k] || k);
   if (side && side.innerHTML !== undefined) {
     side.innerHTML = groups.map(([title, items]) => `
       ${title ? `<div class="side-sec">${esc(t(title))}</div>` : ''}
       ${items.map(([key, href, label]) => `
-        <a href="${href}" class="side-link ${activeKey === key ? 'active' : ''}">${icon(key)}<span>${esc(t(label))}</span></a>`).join('')}
+        <a href="${href}" class="side-link ${activeKey === key ? 'active' : ''}">${icon(key)}<span>${esc(lbl(label))}</span></a>`).join('')}
     `).join('');
   }
   if (mob && mob.innerHTML !== undefined) {
-    const learnActive = ['learn', 'reading', 'songs', 'grammar'].includes(activeKey);
+    const learnActive = ['learn', 'reading', 'songs', 'grammar', 'test'].includes(activeKey);
+    const profActive = ['profile', 'mistakes', 'known'].includes(activeKey);
     const mItems = [
       ['home', '#/', 'nav_dash', activeKey === 'home'],
       ['decks', '#/decks', 'nav_decks', activeKey === 'decks'],
       ['learn', '#/library', 'nav_learn', learnActive],
-      ['known', '#/known', 'nav_known', activeKey === 'known'],
+      ['profile', '#/profile', 'Профиль', profActive],
       ['settings', '#/settings', 'nav_more', activeKey === 'settings'],
     ];
     mob.innerHTML = mItems.map(([key, href, label, on]) =>
-      `<a href="${href}" class="${on ? 'active' : ''}">${icon(key)}<span>${esc(t(label))}</span></a>`).join('');
+      `<a href="${href}" class="${on ? 'active' : ''}">${icon(key)}<span>${esc(lbl(label))}</span></a>`).join('');
   }
   const st = typeof streak === 'function' ? streak() : 0;
+  const rk = typeof userRank === 'function' ? userRank() : { lvl: 1, xp: 0, icon: '🌱' };
   const sideStreak = $('#side-streak');
   if (sideStreak && sideStreak.innerHTML !== undefined) {
-    sideStreak.innerHTML = `${icon('flame', 'flame')}<div><b>${st}</b><span>${esc(t('dash_streak'))}</span></div>`;
+    sideStreak.href = '#/profile';
+    sideStreak.innerHTML = `${icon('flame', 'flame')}<div><b>${st} · ${rk.xp} XP</b><span>Ур. ${rk.lvl} · ${esc(t('dash_streak'))}</span></div>`;
   }
   const topStreak = $('#top-streak');
   if (topStreak && topStreak.innerHTML !== undefined) {
@@ -231,15 +248,22 @@ function sectionTiles() {
   const songs = typeof allSongs === 'function' ? allSongs() : [];
   const sDone = songs.filter(s => typeof isSongDone === 'function' && isSongDone(s.id)).length;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const kDone = Object.keys(db.kanjiDone || {}).length;
+  const jpRDone = Object.keys(db.jpReadingDone || {}).length;
+  const mistCnt = typeof totalMistakesCount === 'function' ? totalMistakesCount() : 0;
   return {
     decks: hubTile({ href: '#/decks', emoji: '🗂', title: t('tile_decks'), desc: t('tile_decks_d'), tone: 't1', meta: `${db.decks.length}` }),
     oxford: hubTile({ href: '#/library/oxford-3000', emoji: '🇬🇧', title: t('tile_oxford'), desc: t('tile_oxford_d'), tone: 't2' }),
     jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: '🇯🇵', title: t('tile_jlpt'), desc: t('tile_jlpt_d'), tone: 't3' }),
     reading: hubTile({ href: '#/reading', emoji: '📖', title: t('tile_read'), desc: t('tile_read_d'), tone: 't4', meta: t('done_of', { done: rDone, total: rd.stories.length }), pct: pct(rDone, rd.stories.length) }),
+    jpRead: hubTile({ href: '#/jp-reading', emoji: '⛩️', title: 'Чтение N5 (JP)', desc: '20 японских историй', tone: 't3', meta: t('done_of', { done: jpRDone, total: 20 }), pct: pct(jpRDone, 20) }),
     songs: hubTile({ href: '#/songs', emoji: '🎧', title: t('tile_songs'), desc: t('tile_songs_d'), tone: 't5', meta: t('done_of', { done: sDone, total: songs.length }), pct: pct(sDone, songs.length) }),
     grEn: hubTile({ href: '#/grammar/en', emoji: '📐', title: t('tile_gr_en'), desc: t('tile_gr_en_d'), tone: 't6', meta: t('done_of', { done: enDone, total: enTot }), pct: pct(enDone, enTot) }),
-    grJp: hubTile({ href: '#/grammar/jp', emoji: '⛩️', title: t('tile_gr_jp'), desc: t('tile_gr_jp_d'), tone: 't7', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
+    grJp: hubTile({ href: '#/grammar/jp', emoji: '🇯🇵', title: t('tile_gr_jp'), desc: t('tile_gr_jp_d'), tone: 't7', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
+    kanji: hubTile({ href: '#/kanji', emoji: '漢', title: '100 Кандзи N5', desc: 'Чтения, мнемоника и тест', tone: 't8', meta: t('done_of', { done: kDone, total: 100 }), pct: pct(kDone, 100) }),
     kana: hubTile({ href: '#/kana', emoji: 'あ', title: t('tile_kana'), desc: t('tile_kana_d'), tone: 't8' }),
+    test: hubTile({ href: '#/test', emoji: '🎯', title: 'Тест уровня', desc: db.profile?.level ? `Ваш уровень: ${db.profile.level}` : 'Определить A1–B2 за 2 мин', tone: 't1' }),
+    mistakes: hubTile({ href: '#/mistakes', emoji: '🩺', title: 'Ошибки', desc: 'Работа над слабыми местами', tone: 't5', meta: `${mistCnt}` }),
     known: hubTile({ href: '#/known', emoji: '✓', title: t('tile_known'), desc: t('tile_known_d'), tone: 't3', meta: `${knownList().length}` }),
   };
 }
@@ -279,9 +303,12 @@ function greeting() {
 
 function recoCards() {
   const out = [];
+  const prefLvl = db.profile?.level || null;
   const rd = typeof readingData === 'function' ? readingData() : null;
   if (rd?.stories?.length) {
-    const s = rd.stories.find(x => !isStoryDone(x.id)) || rd.stories[0];
+    const s = (prefLvl && rd.stories.find(x => x.level === prefLvl && !isStoryDone(x.id)))
+      || rd.stories.find(x => !isStoryDone(x.id))
+      || rd.stories[0];
     out.push(`
     <a class="reco" href="#/reading/${s.id}">
       <div class="reco-tag">📖 ${esc(t('dash_reco_read'))} · ${esc(s.level)}</div>
@@ -292,7 +319,9 @@ function recoCards() {
   }
   if (typeof grammarCourseData === 'function') {
     const en = grammarCourseData('en').lessons;
-    const l = en.find(x => !isGrammarDone('en', x.id)) || en[0];
+    const l = (prefLvl && en.find(x => x.level === prefLvl && !isGrammarDone('en', x.id)))
+      || en.find(x => !isGrammarDone('en', x.id))
+      || en[0];
     if (l) out.push(`
     <a class="reco" href="#/grammar/en/${l.id}">
       <div class="reco-tag">📐 ${esc(t('dash_reco_gram'))} · ${esc(l.level)}</div>
@@ -411,13 +440,13 @@ function viewLearnHub() {
   <section class="hub-grid">${tiles.oxford}${tiles.jlpt}${tiles.decks}${tiles.known}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_practice'))}</h2></div>
-  <section class="hub-grid">${tiles.reading}${tiles.songs}</section>
+  <section class="hub-grid">${tiles.reading}${tiles.jpRead}${tiles.songs}${tiles.test}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_grammar'))}</h2></div>
-  <section class="hub-grid">${tiles.grEn}${tiles.grJp}</section>
+  <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.mistakes}</section>
 
   <div class="sec-head"><h2>${esc(t('learn_alpha'))}</h2></div>
-  <section class="hub-grid">${tiles.kana}</section>
+  <section class="hub-grid">${tiles.kanji}${tiles.kana}</section>
 
   <div class="panel lib-search-box" style="margin-top:28px">
     <h3>${esc(t('lib_search_title'))}</h3>

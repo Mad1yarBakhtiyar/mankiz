@@ -167,7 +167,7 @@ function startGame(deckId, mode, words) {
 
 function record(ok, card) {
   game.total++;
-  if (ok) { game.correct++; sfx('ok'); }
+  if (ok) { game.correct++; sfx('ok'); if (typeof addXp === 'function') addXp(8); }
   else {
     sfx('bad');
     if (card) {

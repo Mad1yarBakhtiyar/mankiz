@@ -449,8 +449,27 @@ function grTrainQuizPick(i) {
   s.picked = i;
   const ok = i === s.ans;
   grTrain.total++;
-  if (ok) { grTrain.correct++; if (typeof playSfx === 'function') playSfx('ok'); }
-  else { grTrain.wrong.push(s.item); if (typeof playSfx === 'function') playSfx('bad'); }
+  if (ok) {
+    grTrain.correct++;
+    if (typeof playSfx === 'function') playSfx('ok');
+    if (typeof addXp === 'function') addXp(10);
+  } else {
+    grTrain.wrong.push(s.item);
+    if (typeof playSfx === 'function') playSfx('bad');
+    if (typeof logMistake === 'function') {
+      logMistake({
+        kind: 'grammar',
+        key: `gr:${grTrain.course}:${s.item.lesson.id}`,
+        q: s.item.quiz.q,
+        ru: s.item.quiz.ru,
+        kk: s.item.quiz.kk || s.item.quiz.ru,
+        opts: s.opts,
+        ans: s.ans,
+        note: s.item.quiz.note,
+        noteKk: s.item.quiz.noteKk,
+      });
+    }
+  }
   renderGrammarTrain();
 }
 

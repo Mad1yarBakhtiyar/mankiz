@@ -246,7 +246,7 @@ function applyTheme(theme) {
   const th = theme === 'light' ? 'light' : 'dark';
   if (document.documentElement?.dataset) document.documentElement.dataset.theme = th;
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', th === 'light' ? '#F5F4EF' : '#0B0B0D');
+  if (meta) meta.setAttribute('content', th === 'light' ? '#F6F8F7' : '#0A0C0B');
   document.querySelectorAll('.theme-btn').forEach(btn => {
     btn.textContent = th === 'light' ? '🌙' : '☀️';
     btn.title = th === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
@@ -1185,7 +1185,7 @@ function answer(r) {
   session.undo = { card: { ...card }, log: JSON.stringify(log), done: session.done };
   if (card.state === 'new') log.newSeen[card.deckId] = (log.newSeen[card.deckId] || 0) + 1;
   log.reviews++;
-  if (r > 1) { log.correct++; if (typeof playSfx === 'function') playSfx('ok'); }
+  if (r > 1) { log.correct++; if (typeof playSfx === 'function') playSfx('ok'); if (typeof addXp === 'function') addXp(5); }
   else { if (typeof playSfx === 'function') playSfx('bad'); }
   const i = db.cards.findIndex(x => x.id === card.id);
   db.cards[i] = schedule(card, r);
@@ -1624,7 +1624,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {});
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -2168,6 +2168,22 @@ function render() {
   if (name === 'decks' && typeof viewDecks === 'function') {
     currentRoute = 'decks';
     app.innerHTML = viewDecks();
+  } else if (name === 'profile' && typeof renderProfile === 'function') {
+    currentRoute = 'profile';
+    renderProfile();
+  } else if (name === 'test' && typeof renderPlacementTest === 'function') {
+    currentRoute = 'test';
+    renderPlacementTest();
+  } else if (name === 'mistakes' && typeof renderMistakes === 'function') {
+    currentRoute = 'mistakes';
+    renderMistakes();
+  } else if (name === 'kanji' && typeof renderKanji === 'function') {
+    currentRoute = 'kanji';
+    renderKanji();
+  } else if (name === 'jp-reading' && typeof renderJpReadingList === 'function') {
+    currentRoute = 'jp-reading';
+    if (p1) renderJpReadingStory(p1);
+    else renderJpReadingList();
   } else if (name === 'quizlet') {
     currentRoute = 'quizlet';
     startQuizlet(p1);
