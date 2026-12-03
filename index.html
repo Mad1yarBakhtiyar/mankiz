@@ -3,29 +3,54 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#140B10">
+  <meta name="theme-color" content="#090B10">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Zere Aldar Kose — English & Japanese Learning</title>
-  <meta name="description" content="Zere Aldar Kose — учите английский и японский: карточки, интервальные повторения, Oxford 3000, JLPT N5–N2, грамматика, чтение, альбомы и песни, 13 мини-игр.">
+  <title>Zere Aldar Kose — English & Japanese Studio</title>
+  <meta name="description" content="Zere Aldar Kose — интерактивная студия английского и японского: интервальные повторения Anki, Oxford 3000, JLPT N5–N2, кандзи, грамматика, чтение, альбомы и 15 тренажёров.">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+  </div>
+
   <div class="shell">
     <aside class="sidebar" aria-label="Меню">
-      <a href="#/" class="logo side-logo">
-        <span class="logo-badge">Z</span>
-        <span class="logo-text">Zere <b>Aldar Kose</b></span>
-      </a>
+      <div class="side-brand-row">
+        <a href="#/" class="logo side-logo">
+          <span class="logo-badge" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <circle cx="24.5" cy="7.5" r="2.8" fill="currentColor" opacity="0.85"/>
+              <path d="M7.5 8.5H21L11 21.5H24.5V25H6.5V21.5L16.5 12H7.5V8.5Z" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="logo-copy">
+            <span class="logo-text">Zere <b>Aldar Kose</b></span>
+            <small class="logo-sub">EN · JP Language Studio</small>
+          </span>
+        </a>
+      </div>
+
+      <button type="button" class="cmd-trigger" data-act="open-cmd" aria-label="Быстрый поиск">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.6-3.6"/>
+        </svg>
+        <span class="cmd-trigger-txt" id="cmd-trigger-label">Поиск слов и курсов…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
       <nav class="side-nav" id="side-nav"></nav>
+
       <div class="side-foot">
-        <a class="side-streak" id="side-streak" href="#/"></a>
+        <a class="side-streak" id="side-streak" href="#/profile"></a>
         <div class="side-tools">
           <button class="lang-btn" data-act="cycle-lang" title="Язык интерфейса" aria-label="Язык интерфейса">RU</button>
           <button class="theme-btn" data-act="toggle-theme" title="Переключить тему" aria-label="Переключить тему">☀️</button>
@@ -37,11 +62,23 @@
       <header class="topbar">
         <div class="topbar-inner">
           <a href="#/" class="logo">
-            <span class="logo-badge">Z</span>
-            <span class="logo-text">Zere <b>Aldar Kose</b></span>
+            <span class="logo-badge" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <circle cx="24.5" cy="7.5" r="2.8" fill="currentColor" opacity="0.85"/>
+                <path d="M7.5 8.5H21L11 21.5H24.5V25H6.5V21.5L16.5 12H7.5V8.5Z" fill="currentColor"/>
+              </svg>
+            </span>
+            <span class="logo-copy">
+              <span class="logo-text">Zere <b>Aldar Kose</b></span>
+            </span>
           </a>
           <div class="topbar-right">
-            <span class="top-streak" id="top-streak"></span>
+            <button type="button" class="top-search-btn" data-act="open-cmd" title="Поиск" aria-label="Поиск">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.6-3.6"/>
+              </svg>
+            </button>
+            <a class="top-streak" id="top-streak" href="#/profile"></a>
             <button class="lang-btn" data-act="cycle-lang" title="Язык интерфейса" aria-label="Язык интерфейса">RU</button>
             <button class="theme-btn" data-act="toggle-theme" title="Переключить тему" aria-label="Переключить тему">☀️</button>
           </div>
@@ -58,27 +95,27 @@
   <input type="file" id="file-input" accept=".json,application/json" hidden>
   <input type="file" id="csv-input" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
 
-  <script src="i18n.js?v=20"></script>
-  <script src="kana.js?v=20"></script>
-  <script src="data-oxford.js?v=20"></script>
-  <script src="data-jlpt-n5.js?v=20"></script>
-  <script src="data-grammar-n5.js?v=20"></script>
-  <script src="data-grammar-en.js?v=20"></script>
-  <script src="data-songs.js?v=20"></script>
-  <script src="data-reading.js?v=20"></script>
-  <script src="data-kanji-n5.js?v=20"></script>
-  <script src="data-jp-reading.js?v=20"></script>
-  <script src="data-kanji-comp.js?v=20"></script>
-  <script src="data-dialogues.js?v=20"></script>
-  <script src="data-en-verbs.js?v=20"></script>
-  <script src="games.js?v=20"></script>
-  <script src="grammar.js?v=20"></script>
-  <script src="songs.js?v=20"></script>
-  <script src="reading.js?v=20"></script>
-  <script src="extra.js?v=20"></script>
-  <script src="kanji-build.js?v=20"></script>
-  <script src="trainers.js?v=20"></script>
-  <script src="shell.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="i18n.js?v=21"></script>
+  <script src="kana.js?v=21"></script>
+  <script src="data-oxford.js?v=21"></script>
+  <script src="data-jlpt-n5.js?v=21"></script>
+  <script src="data-grammar-n5.js?v=21"></script>
+  <script src="data-grammar-en.js?v=21"></script>
+  <script src="data-songs.js?v=21"></script>
+  <script src="data-reading.js?v=21"></script>
+  <script src="data-kanji-n5.js?v=21"></script>
+  <script src="data-jp-reading.js?v=21"></script>
+  <script src="data-kanji-comp.js?v=21"></script>
+  <script src="data-dialogues.js?v=21"></script>
+  <script src="data-en-verbs.js?v=21"></script>
+  <script src="games.js?v=21"></script>
+  <script src="grammar.js?v=21"></script>
+  <script src="songs.js?v=21"></script>
+  <script src="reading.js?v=21"></script>
+  <script src="extra.js?v=21"></script>
+  <script src="kanji-build.js?v=21"></script>
+  <script src="trainers.js?v=21"></script>
+  <script src="shell.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

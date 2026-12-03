@@ -133,7 +133,7 @@ function renderSongsList() {
       const thumb = a.coverYtId ? `https://i.ytimg.com/vi/${esc(a.coverYtId)}/hqdefault.jpg` : '';
       return `
       <a class="album-card" href="#/album/${esc(a.id)}">
-        <div class="album-cover" style="${thumb ? `background-image:url('${thumb}')` : ''}">
+        <div class="album-cover" style="${thumb ? `--yt-thumb:url('${thumb}')` : ''}">
           <span class="badge new">💿 ${esc(a.year)} · ${esc(a.level)}</span>
         </div>
         <div class="album-info">
@@ -168,7 +168,7 @@ function renderSongsList() {
       const thumb = s.ytId ? `https://i.ytimg.com/vi/${esc(s.ytId)}/hqdefault.jpg` : '';
       return `
       <a class="song-card ${done ? 'is-done' : ''}" href="#/songs/${esc(s.id)}">
-        <div class="song-thumb" style="${thumb ? `background-image:url('${thumb}')` : ''}">
+        <div class="song-thumb" style="${thumb ? `--yt-thumb:url('${thumb}')` : ''}">
           <span class="song-play-pill">▶ YouTube</span>
           <span class="badge ${done ? 'review' : 'new'}">${done ? '✓' : esc(s.level || 'EN')}</span>
         </div>
@@ -670,7 +670,7 @@ function renderAlbumPage(albumId) {
   <a href="#/songs" class="back">← Все песни и альбомы</a>
 
   <section class="panel album-hero">
-    <div class="album-hero-cover" style="${thumb ? `background-image:url('${thumb}')` : ''}"></div>
+    <div class="album-hero-cover" style="${thumb ? `--yt-thumb:url('${thumb}')` : ''}"></div>
     <div class="album-hero-body">
       <div class="lib-pill">💿 ALBUM · ${esc(a.year)} · ${esc(a.level)}</div>
       <h1 style="margin:6px 0 4px">${esc(a.title)}</h1>

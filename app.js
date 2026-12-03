@@ -246,11 +246,12 @@ function applyTheme(theme) {
   const th = theme === 'light' ? 'light' : 'dark';
   if (document.documentElement?.dataset) document.documentElement.dataset.theme = th;
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', th === 'light' ? '#F6F8F7' : '#0A0C0B');
+  if (meta) meta.setAttribute('content', th === 'light' ? '#F6F4EF' : '#090B10');
   document.querySelectorAll('.theme-btn').forEach(btn => {
-    btn.textContent = th === 'light' ? '🌙' : '☀️';
+    btn.innerHTML = typeof icon === 'function' ? icon(th === 'light' ? 'moon' : 'sun') : (th === 'light' ? '🌙' : '☀️');
     btn.title = th === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
   });
+  if (typeof redrawCanvas === 'function') redrawCanvas();
 }
 
 /* ================== Распознавание речи (проверка произношения) ================== */
@@ -1648,6 +1649,7 @@ const actions = {
     a.click(); URL.revokeObjectURL(a.href);
   },
   'import-json': () => $('#file-input').click(),
+  'open-cmd': () => { if (typeof openCommandPalette === 'function') openCommandPalette(); },
   'cycle-lang': () => { if (typeof cycleUiLang === 'function') cycleUiLang(); },
   'set-ui-lang': el => { if (typeof setUiLang === 'function') setUiLang(el.dataset.lang); },
   'reset-all': () => {
@@ -1667,6 +1669,12 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (modalOpen()) closeModal();
+    else if (typeof openCommandPalette === 'function') openCommandPalette();
+    return;
+  }
   if (modalOpen()) { if (e.key === 'Escape') closeModal(); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (currentRoute === 'play') return gameKey(e);
@@ -2331,19 +2339,9 @@ function render() {
   window.scrollTo(0, 0);
 }
 
-/* ================== ArrowButton анимация для всех .btn ================== */
-const MOVE_RIGHT_SVG = '<svg class="ab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8L22 12L18 16"/><path d="M2 12H22"/></svg>';
-
-function enhanceButtons(root = document) {
-  if (!root || !root.querySelectorAll) return;
-  root.querySelectorAll('.btn:not(.ab-ready)').forEach(btn => {
-    const html = btn.innerHTML;
-    btn.classList.add('ab-ready');
-    btn.innerHTML =
-      `<span class="ab-overlay" aria-hidden="true">${MOVE_RIGHT_SVG}</span>` +
-      `<span class="ab-label">${html}</span>` +
-      `<span class="ab-spacer" aria-hidden="true">${html.replace(/\sid="[^"]*"/g, '')}</span>`;
-  });
+/* ================== Хук инициализации кнопок (совместимость) ================== */
+function enhanceButtons() {
+  /* Тактильные стили .btn теперь работают через чистый CSS без скрытия текста стрелкой */
 }
 
 window.addEventListener('hashchange', render);

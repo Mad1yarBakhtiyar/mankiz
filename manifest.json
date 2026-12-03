@@ -1,10 +1,10 @@
 {
-  "name": "Zere Aldar Kose — English & Japanese",
-  "short_name": "Zere Aldar Kose",
+  "name": "Zere Aldar Kose — Language Studio",
+  "short_name": "Zere Studio",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#140B10",
-  "theme_color": "#140B10",
+  "background_color": "#090B10",
+  "theme_color": "#090B10",
   "icons": [
     {
       "src": "icon.svg",

@@ -360,7 +360,7 @@ function redrawCanvas() {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 10;
-  ctx.strokeStyle = document.documentElement.dataset.theme === 'light' ? '#DB2777' : '#F472B6';
+  ctx.strokeStyle = document.documentElement.dataset.theme === 'light' ? '#E04427' : '#FF5A3C';
   for (const stroke of drawState.strokes) {
     if (!stroke.length) continue;
     ctx.beginPath();
