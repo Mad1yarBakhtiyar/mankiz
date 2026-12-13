@@ -1,4 +1,4 @@
-const CACHE = 'mankiz-v22';
+const CACHE = 'mankiz-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ const ASSETS = [
   './kanji-build.js?v=22',
   './trainers.js?v=22',
   './genki.js?v=22',
-  './vocab-check.js?v=22',
+  './vocab-check.js?v=23',
   './shell.js?v=22',
   './app.js?v=22',
 ];
