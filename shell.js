@@ -7,6 +7,7 @@
   const add = {
     ru: {
       nav_dash: 'Главная', nav_decks: 'Колоды', nav_learn: 'Библиотека', nav_reading: 'Чтение', nav_songs: 'Песни и альбомы', nav_grammar: 'Грамматика',
+      nav_genki: 'Учебник Genki I', nav_vocab_check: 'Проверка словаря',
       nav_profile: 'Профиль и XP', nav_mistakes: 'Ошибки', nav_test: 'Тест уровня',
       nav_sec_main: 'Студия', nav_sec_practice: 'Практика', nav_sec_me: 'Прогресс',
       cmd_ph: 'Поиск слов и курсов…', cmd_input_ph: 'Введите слово (EN / JP / RU) или название раздела…',
@@ -18,12 +19,12 @@
       dash_goal: 'цель дня',
       dash_streak: 'дней подряд', dash_acc: 'точность сегодня', dash_known: 'выучено слов', dash_read: 'прочитано историй',
       dash_tracks: 'Языковые направления',
-      track_en_tag: 'English Studio · CEFR A1–B2',
+      track_en_tag: 'English Studio · CEFR A1–C1',
       track_en_title: 'Английский язык',
-      track_en_desc: 'Oxford 3000, 80 уроков грамматики, адаптированные рассказы, неправильные глаголы и разбор альбомов.',
-      track_jp_tag: 'Japanese Studio · JLPT N5–N2',
+      track_en_desc: 'Oxford 5000 (A1–C1), проверка словарного запаса, 80 уроков грамматики, рассказы, глаголы и альбомы.',
+      track_jp_tag: 'Japanese Studio · Genki I & JLPT N5–N2',
       track_jp_title: 'Японский язык',
-      track_jp_desc: 'Лексика JLPT, 1000 кандзи, конструктор иероглифов, спряжения глаголов, пропись и живые диалоги.',
+      track_jp_desc: 'Учебник Genki I с письменными заданиями и проверкой в ИИ, словарь JLPT, проверка словаря, 1000 кандзи и пропись.',
       dash_reco: 'Рекомендуем сегодня',
       dash_reco_read: 'Чтение', dash_reco_gram: 'Грамматика', dash_reco_song: 'Музыка',
       dash_go: 'Открыть →',
@@ -31,7 +32,7 @@
       dash_decks: 'Мои колоды', dash_all_decks: 'Все колоды →',
       dash_activity: 'Активность за 14 дней',
       tile_decks: 'Мои колоды', tile_decks_d: 'Anki SM-2, Quizlet и 15 режимов',
-      tile_oxford: 'Oxford 3000', tile_oxford_d: '3 000 главных слов · A1–B2',
+      tile_oxford: 'Oxford 5000', tile_oxford_d: '5 000 главных слов · A1–C1',
       tile_jlpt: 'JLPT N5–N2', tile_jlpt_d: 'Японская лексика по темам',
       tile_read: 'Чтение EN', tile_read_d: '80 историй с переводом по клику',
       tile_songs: 'Песни и альбомы', tile_songs_d: 'YouTube, сленг и истории альбомов',
@@ -177,6 +178,8 @@ const ICONS = {
   reading: '<path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H3.5A1.5 1.5 0 0 1 2 16Z"/><path d="M22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5h6a1.5 1.5 0 0 0 1.5-1.5Z"/>',
   songs: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   grammar: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m9 10 2 2 4-4"/>',
+  genki: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h5"/>',
+  'vocab-check': '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
   known: '<circle cx="12" cy="12" r="9"/><path d="m8.2 12.4 2.6 2.6 5.2-5.4"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   mistakes: '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
@@ -193,6 +196,8 @@ const icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fi
 function navKeyFor(name) {
   if (!name) return 'home';
   if (['decks', 'deck', 'study', 'play', 'quizlet'].includes(name)) return 'decks';
+  if (name === 'genki') return 'genki';
+  if (name === 'vocab-check') return 'vocab-check';
   if (['library', 'kana', 'kanji', 'kanji-build', 'triage', 'draw', 'dialogues', 'dialogue', 'exam', 'daily'].includes(name)) return 'learn';
   if (name === 'reading' || name === 'jp-reading') return 'reading';
   if (name === 'songs' || name === 'album') return 'songs';
@@ -224,6 +229,8 @@ function renderNav(activeKey) {
       ['learn', '#/library', 'nav_learn', ''],
     ]],
     ['nav_sec_practice', [
+      ['genki', '#/genki', 'nav_genki', '<em class="side-badge">12</em>'],
+      ['vocab-check', '#/vocab-check', 'nav_vocab_check', ''],
       ['reading', '#/reading', 'nav_reading', ''],
       ['songs', '#/songs', 'nav_songs', ''],
       ['grammar', '#/grammar', 'nav_grammar', ''],
@@ -284,8 +291,10 @@ function openCommandPalette() {
   if (typeof openModal !== 'function') return;
   const quickLinks = [
     { ic: '🏠', title: t('nav_dash'), sub: 'Дашборд, цель дня и рекомендации', href: '#/' },
+    { ic: '📘', title: 'Учебник Genki I (Уроки 1–12)', sub: 'Диалоги, словарь, грамматика, задания и экспорт для ИИ', href: '#/genki' },
+    { ic: '🎯', title: 'Проверка словарного запаса (EN / JP)', sub: 'Слова A1–C1 и N5–N2 подряд: «Знаю / Не знаю»', href: '#/vocab-check' },
     { ic: '🗂', title: t('tile_decks'), sub: t('tile_decks_d'), href: '#/decks' },
-    { ic: '🇬🇧', title: 'Oxford 3000 (A1–B2)', sub: '3 000 главных английских слов по темам', href: '#/library/oxford-3000' },
+    { ic: '🇬🇧', title: 'Oxford 5000 (A1–C1)', sub: '5 000 главных английских слов по уровням и темам', href: '#/library/oxford-3000' },
     { ic: '🇯🇵', title: 'JLPT N5–N2 Словарь', sub: 'Японские слова с чтением и примерами', href: '#/library/jlpt-n5' },
     { ic: '漢', title: 'Кандзи N5–N2 (1000)', sub: 'Таблица иероглифов, он/кун и тренажёр', href: '#/kanji' },
     { ic: '🧩', title: 'Конструктор слов из кандзи', sub: '電 + 車 = 電車 · 60 формул', href: '#/kanji-build' },
@@ -425,9 +434,13 @@ function sectionTiles() {
   const mistCnt = typeof totalMistakesCount === 'function' ? totalMistakesCount() : 0;
   const kTot = typeof kanjiData === 'function' ? kanjiData().items.length : 1000;
   const jpWordsTot = window.MANKIZ_JLPT_N5?.words?.length || 4900;
+  const oxTot = window.MANKIZ_OXFORD?.words?.length || 5000;
+  const gDone = Object.keys(db.genkiDone || {}).length;
   return {
     decks: hubTile({ href: '#/decks', emoji: '🗂', title: t('tile_decks'), desc: t('tile_decks_d'), tone: 't1', meta: `${db.decks.length}` }),
-    oxford: hubTile({ href: '#/library/oxford-3000', emoji: '🇬🇧', title: t('tile_oxford'), desc: t('tile_oxford_d'), tone: 't2', meta: '3000' }),
+    oxford: hubTile({ href: '#/library/oxford-3000', emoji: '🇬🇧', title: 'Oxford 5000', desc: `${oxTot.toLocaleString('ru-RU')} слов · A1–C1`, tone: 't2', meta: 'A1–C1' }),
+    genki: hubTile({ href: '#/genki', emoji: '📘', title: 'Учебник Genki I', desc: '12 глав · задания + проверка в ИИ', tone: 't1', meta: t('done_of', { done: gDone, total: 12 }), pct: pct(gDone, 12) }),
+    vocabCheck: hubTile({ href: '#/vocab-check', emoji: '🎯', title: 'Проверка словаря', desc: 'EN (A1–C1) и JP (N5–N2): Знаю / Не знаю', tone: 't3', meta: 'EN · JP' }),
     jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: '🇯🇵', title: t('tile_jlpt'), desc: `${jpWordsTot.toLocaleString('ru-RU')} японских слов`, tone: 't1', meta: 'N5–N2' }),
     reading: hubTile({ href: '#/reading', emoji: '📖', title: t('tile_read'), desc: t('tile_read_d'), tone: 't3', meta: t('done_of', { done: rDone, total: rd.stories.length }), pct: pct(rDone, rd.stories.length) }),
     jpRead: hubTile({ href: '#/jp-reading', emoji: '⛩️', title: 'Чтение N5–N3 (JP)', desc: '50 японских историй', tone: 't1', meta: t('done_of', { done: jpRDone, total: (window.MANKIZ_JP_READING || []).length || 50 }), pct: pct(jpRDone, (window.MANKIZ_JP_READING || []).length || 50) }),
@@ -562,10 +575,9 @@ function viewDashboard() {
         ${dueAll
           ? `<button class="btn primary big" data-act="choose-study" data-id="all">${esc(t('dash_start'))}</button>`
           : `<a class="btn primary big" href="#/reading">📖 ${esc(t('nav_reading'))}</a>`}
-        ${hardN
-          ? `<button class="btn big" data-act="choose-study" data-id="hard">${esc(t('hard_btn', { n: hardN }))}</button>`
-          : `<a class="btn big" href="#/daily">🗓 План на 10 мин</a>`}
-        <button class="btn big" data-act="open-cmd">🔍 Поиск</button>
+        <a class="btn big" href="#/vocab-check">🎯 Проверить словарь</a>
+        <a class="btn big" href="#/genki">📘 Genki I</a>
+        ${hardN ? `<button class="btn big" data-act="choose-study" data-id="hard">${esc(t('hard_btn', { n: hardN }))}</button>` : ''}
       </div>
     </div>
     <div class="dash-ring-wrap">
@@ -616,7 +628,8 @@ function viewDashboard() {
       <h3>${esc(t('track_en_title'))}</h3>
       <p>${esc(t('track_en_desc'))}</p>
       <div class="studio-pills">
-        <a class="studio-pill" href="#/library/oxford-3000">📚 Oxford 3000</a>
+        <a class="studio-pill" href="#/library/oxford-3000">📚 Oxford 5000 (A1–C1)</a>
+        <a class="studio-pill" href="#/vocab-check/en">🎯 Проверить словарь EN</a>
         <a class="studio-pill" href="#/grammar/en">📐 Грамматика</a>
         <a class="studio-pill" href="#/reading">📖 80 историй</a>
         <a class="studio-pill" href="#/en-verbs">🔁 Глаголы</a>
@@ -632,6 +645,8 @@ function viewDashboard() {
       <h3>${esc(t('track_jp_title'))}</h3>
       <p>${esc(t('track_jp_desc'))}</p>
       <div class="studio-pills">
+        <a class="studio-pill" href="#/genki">📘 Учебник Genki I</a>
+        <a class="studio-pill" href="#/vocab-check/jp">🎯 Проверить словарь JP</a>
         <a class="studio-pill" href="#/library/jlpt-n5">🏮 Словарь JLPT</a>
         <a class="studio-pill" href="#/kanji">漢 1000 Кандзи</a>
         <a class="studio-pill" href="#/kanji-build">🧩 Формулы слов</a>
@@ -651,7 +666,7 @@ function viewDashboard() {
     <a class="sec-link" href="#/library">${esc(t('dash_go'))}</a>
   </div>
   <section class="hub-grid">
-    ${tiles.decks}${tiles.dialogues}${tiles.exam}${tiles.mistakes}${tiles.kanji}${tiles.jpConj}${tiles.enVerbs}${tiles.draw}
+    ${tiles.genki}${tiles.vocabCheck}${tiles.decks}${tiles.dialogues}${tiles.exam}${tiles.mistakes}${tiles.kanji}${tiles.draw}
   </section>
 
   <div class="sec-head">
@@ -696,10 +711,10 @@ function viewLearnHub() {
   `)}
 
   <div class="sec-head"><h2>📚 ${esc(t('learn_dicts'))}</h2></div>
-  <section class="hub-grid">${tiles.oxford}${tiles.jlpt}${tiles.decks}${tiles.known}</section>
+  <section class="hub-grid">${tiles.oxford}${tiles.jlpt}${tiles.vocabCheck}${tiles.decks}${tiles.known}</section>
 
   <div class="sec-head"><h2>🎧 ${esc(t('learn_practice'))}</h2></div>
-  <section class="hub-grid">${tiles.reading}${tiles.jpRead}${tiles.dialogues}${tiles.songs}${tiles.exam}${tiles.test}${tiles.daily}</section>
+  <section class="hub-grid">${tiles.genki}${tiles.reading}${tiles.jpRead}${tiles.dialogues}${tiles.songs}${tiles.exam}${tiles.test}${tiles.daily}</section>
 
   <div class="sec-head"><h2>📐 ${esc(t('learn_grammar'))}</h2></div>
   <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.jpConj}${tiles.enVerbs}${tiles.mistakes}</section>

@@ -1658,7 +1658,7 @@ const actions = {
   },
 };
 
-Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {}, typeof kbActions !== 'undefined' ? kbActions : {}, typeof trainerActions !== 'undefined' ? trainerActions : {});
+Object.assign(actions, gameActions, typeof kanaActions !== 'undefined' ? kanaActions : {}, typeof grammarActions !== 'undefined' ? grammarActions : {}, typeof songActions !== 'undefined' ? songActions : {}, typeof readingActions !== 'undefined' ? readingActions : {}, typeof extraActions !== 'undefined' ? extraActions : {}, typeof kbActions !== 'undefined' ? kbActions : {}, typeof trainerActions !== 'undefined' ? trainerActions : {}, typeof genkiActions !== 'undefined' ? genkiActions : {}, typeof vocabCheckActions !== 'undefined' ? vocabCheckActions : {});
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return closeModal();
@@ -1691,6 +1691,14 @@ document.addEventListener('keydown', e => {
   if (currentRoute === 'triage') {
     if (e.key === 'ArrowLeft') triageDecide(false);
     else if (e.key === 'ArrowRight') triageDecide(true);
+    return;
+  }
+  if (currentRoute === 'vocab-check' && typeof vcRun !== 'undefined' && vcRun && !vcRun.finished) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return vcUndo(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); vcDecide(false); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); vcDecide(true); }
+    else if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); vcRun.showTr = !vcRun.showTr; renderVocabCheck(); }
+    else if (e.code === 'KeyR' && vcRun.items[vcRun.i]) { speak(vcRun.items[vcRun.i][0], vcRun.langCode); }
     return;
   }
   if (currentRoute === 'kana' && typeof kanaState !== 'undefined' && kanaState.mode === 'quiz') {
@@ -2253,6 +2261,17 @@ function render() {
   } else if (name === 'daily' && typeof renderDailyPlan === 'function') {
     currentRoute = 'daily';
     renderDailyPlan();
+  } else if (name === 'genki' && typeof renderGenkiHub === 'function') {
+    currentRoute = 'genki';
+    if (p1) renderGenkiLesson(p1);
+    else renderGenkiHub();
+  } else if (name === 'vocab-check' && typeof renderVocabCheck === 'function') {
+    currentRoute = 'vocab-check';
+    if (p1 === 'en' || p1 === 'jp') {
+      if (typeof vcCfg !== 'undefined') { vcCfg.lang = p1; vcCfg.level = 'all'; }
+      if (typeof vcRun !== 'undefined') vcRun = null;
+    }
+    renderVocabCheck();
   } else if (name === 'jp-reading' && typeof renderJpReadingList === 'function') {
     currentRoute = 'jp-reading';
     if (p1) renderJpReadingStory(p1);
