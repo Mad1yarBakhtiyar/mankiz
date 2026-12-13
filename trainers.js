@@ -360,7 +360,7 @@ function redrawCanvas() {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.lineWidth = 10;
-  ctx.strokeStyle = document.documentElement.dataset.theme === 'light' ? '#E04427' : '#FF5A3C';
+  ctx.strokeStyle = document.documentElement.dataset.theme === 'light' ? '#06525C' : '#2DD4BF';
   for (const stroke of drawState.strokes) {
     if (!stroke.length) continue;
     ctx.beginPath();
@@ -990,16 +990,20 @@ function renderEnVerbDrill(app) {
 /* =========================================================================
    6. УМНЫЙ «ПЛАН НА СЕГОДНЯ» (#/daily + карточка на Главной)
    ========================================================================= */
+function dailyStepSvg(key) {
+  return typeof icon === 'function' ? icon(key) : '';
+}
+
 function getDailyPlanSteps() {
   const h = db.history[dateKey()] || {};
   const rev = (h.reviews || 0) + (h.games || 0);
   const d = dailyState();
   const mistN = typeof mistakesList === 'function' ? mistakesList().length : 0;
   return [
-    { id: 'srs', icon: '🔁', title: 'Повторить карточки', sub: `${Math.min(rev, 10)} / 10 повторений`, done: rev >= 10, href: '#/decks' },
-    { id: 'conj', icon: '⚡', title: 'Глаголы / Спряжение', sub: `${Math.min((d.conj || 0) + (d.verbs || 0), 5)} / 5 ответов`, done: (d.conj || 0) + (d.verbs || 0) >= 5, href: '#/jp-conj' },
-    { id: 'dlg', icon: '🎧', title: 'Диалог или Чтение', sub: d.dialogue > 0 ? 'Выполнено' : '1 короткая практика', done: (d.dialogue || 0) > 0, href: '#/dialogues' },
-    { id: 'extra', icon: mistN ? '🎯' : '✍️', title: mistN ? `Закрыть ошибки (${mistN})` : 'Пропись или Экзамен', sub: (d.draw || 0) + (d.exam || 0) > 0 ? 'Выполнено' : '5 минут практики', done: (d.draw || 0) + (d.exam || 0) > 0, href: mistN ? '#/mistakes' : '#/draw' },
+    { id: 'srs', iconKey: 'repeat', title: 'Повторить карточки', sub: `${Math.min(rev, 10)} / 10 повторений`, done: rev >= 10, href: '#/decks' },
+    { id: 'conj', iconKey: 'zap', title: 'Глаголы / Спряжение', sub: `${Math.min((d.conj || 0) + (d.verbs || 0), 5)} / 5 ответов`, done: (d.conj || 0) + (d.verbs || 0) >= 5, href: '#/jp-conj' },
+    { id: 'dlg', iconKey: 'message', title: 'Диалог или Чтение', sub: d.dialogue > 0 ? 'Выполнено' : '1 короткая практика', done: (d.dialogue || 0) > 0, href: '#/dialogues' },
+    { id: 'extra', iconKey: mistN ? 'test' : 'pen', title: mistN ? `Закрыть ошибки (${mistN})` : 'Пропись или Экзамен', sub: (d.draw || 0) + (d.exam || 0) > 0 ? 'Выполнено' : '5 минут практики', done: (d.draw || 0) + (d.exam || 0) > 0, href: mistN ? '#/mistakes' : '#/draw' },
   ];
 }
 
@@ -1012,16 +1016,16 @@ function dailyPlanCardHtml() {
   <section class="panel daily-plan-card">
     <div class="row-between">
       <div>
-        <div class="lib-pill">🗓 10-минутная тренировка дня</div>
+        <div class="lib-pill">${dailyStepSvg('calendar')} 10-минутная тренировка дня</div>
         <h2 style="margin:6px 0 2px">План на сегодня · ${doneN}/${steps.length}</h2>
       </div>
-      <a class="btn primary small" href="${next ? next.href : '#/daily'}">${next ? `▶ ${esc(next.title)}` : '🏆 Итог дня'}</a>
+      <a class="btn primary small" href="${next ? next.href : '#/daily'}">${next ? `${dailyStepSvg('play')}<span>${esc(next.title)}</span>` : `${dailyStepSvg('award')}<span>Итог дня</span>`}</a>
     </div>
     <div class="goal-bar" style="margin:10px 0 12px"><div style="width:${pct}%"></div></div>
     <div class="daily-steps-row">
       ${steps.map(s => `
         <a class="daily-step ${s.done ? 'is-done' : ''}" href="${s.href}">
-          <span>${s.done ? '✅' : s.icon}</span>
+          <span class="daily-step-ico">${s.done ? dailyStepSvg('known') : dailyStepSvg(s.iconKey)}</span>
           <div><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></div>
         </a>`).join('')}
     </div>

@@ -1,5 +1,5 @@
 'use strict';
-/* ================== Zere Aldar Kose Studio Shell (v21): Навигация, Дашборд, Колоды, Поиск Ctrl+K ================== */
+/* ================== MankiZ Studio Shell (v24): Навигация, Дашборд, Колоды, Поиск Ctrl+K ================== */
 
 /* ---------- Дополнительные строки интерфейса (4 языка) ---------- */
 (function extendI18n() {
@@ -40,7 +40,7 @@
       tile_gr_jp: 'Грамматика JP', tile_gr_jp_d: '140 уроков N5–N3 с формулами',
       tile_kana: 'Хирагана и Катакана', tile_kana_d: 'Азбука с озвучкой и блиц-тестом',
       tile_known: 'Выученные слова', tile_known_d: 'Архив уже знакомой лексики',
-      learn_title: 'Библиотека и тренажёры', learn_sub: 'Все курсы, словари и интерактивные практики Zere Aldar Kose в одном пространстве',
+      learn_title: 'Библиотека и тренажёры', learn_sub: 'Все курсы, словари и интерактивные практики MankiZ в одном пространстве',
       learn_dicts: 'Словари и лексика', learn_practice: 'Чтение, музыка и экзамены', learn_grammar: 'Грамматика и глаголы', learn_alpha: 'Кандзи, кана и пропись',
       decks_title: 'Мои колоды', decks_sub: 'Персональные наборы карточек, интервальные повторения и 15 игровых режимов',
       decks_empty: 'Пока нет колод — создайте свою или добавьте готовую тему из библиотеки',
@@ -80,7 +80,7 @@
       tile_gr_jp: 'Жапон грамматикасы', tile_gr_jp_d: '140 сабақ · N5–N3',
       tile_kana: 'Хирагана мен Катакана', tile_kana_d: 'Дыбысталған кесте және тест',
       tile_known: 'Білемін', tile_known_d: 'Меңгерілген сөздер тізімі',
-      learn_title: 'Кітапхана және тренажёрлар', learn_sub: 'Zere Aldar Kose барлық курстары мен жаттығулары бір жерде',
+      learn_title: 'Кітапхана және тренажёрлар', learn_sub: 'MankiZ барлық курстары мен жаттығулары бір жерде',
       learn_dicts: 'Сөздіктер мен лексика', learn_practice: 'Оқылым, музыка және емтихан', learn_grammar: 'Грамматика және етістіктер', learn_alpha: 'Кандзи, кана және жазу',
       decks_title: 'Менің колодаларым', decks_sub: 'Жеке карточкалар, аралық қайталау және ойын режимдері',
       decks_empty: 'Әзірге колода жоқ — өзіңіз жасаңыз немесе кітапханадан тақырып қосыңыз',
@@ -120,7 +120,7 @@
       tile_gr_jp: 'Japanese Grammar', tile_gr_jp_d: '140 lessons · N5–N3',
       tile_kana: 'Hiragana & Katakana', tile_kana_d: 'Audio chart & speed quiz',
       tile_known: 'Mastered Words', tile_known_d: 'Words you already know',
-      learn_title: 'Library & Trainers', learn_sub: 'Every Zere Aldar Kose course, dictionary, and interactive drill in one studio',
+      learn_title: 'Library & Trainers', learn_sub: 'Every MankiZ course, dictionary, and interactive drill in one workspace',
       learn_dicts: 'Core Dictionaries', learn_practice: 'Reading, Music & Mock Exams', learn_grammar: 'Grammar & Verb Drills', learn_alpha: 'Kanji, Kana & Calligraphy',
       decks_title: 'My Decks', decks_sub: 'Custom flashcard sets, spaced repetition & 15 study games',
       decks_empty: 'No decks yet — create your own or import a topic from the library',
@@ -160,7 +160,7 @@
       tile_gr_jp: '日本語文法', tile_gr_jp_d: '140レッスン · N5–N3',
       tile_kana: 'ひらがな・カタカナ', tile_kana_d: '音声付き五十音＆クイズ',
       tile_known: '習得済み', tile_known_d: '覚えた単語アーカイブ',
-      learn_title: 'ライブラリ＆トレーナー', learn_sub: 'Zere Aldar Koseのすべてのコースと練習ツール',
+      learn_title: 'ライブラリ＆トレーナー', learn_sub: 'MankiZのすべてのコースと練習ツール',
       learn_dicts: '単語帳・辞書', learn_practice: 'リーディング・音楽・模試', learn_grammar: '文法・活用トレーニング', learn_alpha: '漢字・かな・手書き練習',
       decks_title: 'マイデッキ', decks_sub: '間隔反復カードと15種類の学習ゲーム',
       decks_empty: 'デッキがありません。新規作成するかライブラリから追加してください',
@@ -189,6 +189,14 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.6-3.6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  award: '<circle cx="12" cy="8" r="6"/><path d="M15.5 12.9 17 22l-5-3-5 3 1.5-9.1"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  puzzle: '<path d="M19.4 14.4a2.4 2.4 0 1 0-2.8-2.8V7a2 2 0 0 0-2-2h-4.6a2.4 2.4 0 1 0-2.8 2.8V12a2 2 0 0 0 2 2h4.6a2.4 2.4 0 1 0 2.8 2.8V19a2 2 0 0 0 2 2h1"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4"/>',
 };
 const icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -258,7 +266,7 @@ function renderNav(activeKey) {
       ['home', '#/', 'nav_dash', activeKey === 'home'],
       ['decks', '#/decks', 'nav_decks', activeKey === 'decks'],
       ['learn', '#/library', 'nav_learn', learnActive],
-      ['profile', '#/profile', 'nav_profile', profActive],
+      ['profile', '#/profile', uiLang() === 'en' ? 'Profile' : uiLang() === 'ja' ? 'プロフィール' : 'Профиль', profActive],
       ['settings', '#/settings', 'nav_more', activeKey === 'settings'],
     ];
     mob.innerHTML = mItems.map(([key, href, label, on]) =>
@@ -274,8 +282,8 @@ function renderNav(activeKey) {
       <div class="side-streak-row">
         ${icon('flame', 'flame')}
         <div>
-          <b>${st} 🔥 · ${rk.xp.toLocaleString('ru-RU')} XP</b>
-          <span>${esc(rk.icon || '🌱')} Ур. ${rk.lvl} · ${esc(rk.name || '')}</span>
+          <b>${st} дн · ${rk.xp.toLocaleString('ru-RU')} XP</b>
+          <span>Ур. ${rk.lvl} · ${esc(rk.name || '')}</span>
         </div>
       </div>
       <div class="side-streak-bar"><div style="width:${rk.pct || 0}%"></div></div>`;
@@ -437,28 +445,28 @@ function sectionTiles() {
   const oxTot = window.MANKIZ_OXFORD?.words?.length || 5000;
   const gDone = Object.keys(db.genkiDone || {}).length;
   return {
-    decks: hubTile({ href: '#/decks', emoji: '🗂', title: t('tile_decks'), desc: t('tile_decks_d'), tone: 't1', meta: `${db.decks.length}` }),
-    oxford: hubTile({ href: '#/library/oxford-3000', emoji: '🇬🇧', title: 'Oxford 5000', desc: `${oxTot.toLocaleString('ru-RU')} слов · A1–C1`, tone: 't2', meta: 'A1–C1' }),
-    genki: hubTile({ href: '#/genki', emoji: '📘', title: 'Учебник Genki I', desc: '12 глав · задания + проверка в ИИ', tone: 't1', meta: t('done_of', { done: gDone, total: 12 }), pct: pct(gDone, 12) }),
-    vocabCheck: hubTile({ href: '#/vocab-check', emoji: '🎯', title: 'Проверка словаря', desc: 'EN (A1–C1) и JP (N5–N2): Знаю / Не знаю', tone: 't3', meta: 'EN · JP' }),
-    jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: '🇯🇵', title: t('tile_jlpt'), desc: `${jpWordsTot.toLocaleString('ru-RU')} японских слов`, tone: 't1', meta: 'N5–N2' }),
-    reading: hubTile({ href: '#/reading', emoji: '📖', title: t('tile_read'), desc: t('tile_read_d'), tone: 't3', meta: t('done_of', { done: rDone, total: rd.stories.length }), pct: pct(rDone, rd.stories.length) }),
-    jpRead: hubTile({ href: '#/jp-reading', emoji: '⛩️', title: 'Чтение N5–N3 (JP)', desc: '50 японских историй', tone: 't1', meta: t('done_of', { done: jpRDone, total: (window.MANKIZ_JP_READING || []).length || 50 }), pct: pct(jpRDone, (window.MANKIZ_JP_READING || []).length || 50) }),
-    songs: hubTile({ href: '#/songs', emoji: '🎧', title: t('tile_songs'), desc: t('tile_songs_d'), tone: 't4', meta: t('done_of', { done: sDone, total: songs.length }), pct: pct(sDone, songs.length) }),
-    dialogues: hubTile({ href: '#/dialogues', emoji: '🗣️', title: 'Диалоги и слух', desc: '24 живых диалога EN + JP', tone: 't2', meta: `${(window.MANKIZ_DIALOGUES || []).length || 24}` }),
-    jpConj: hubTile({ href: '#/jp-conj', emoji: '⚡', title: 'Спряжения JP', desc: 'ます / て / た / ない / 可能', tone: 't1', meta: 'JP' }),
-    enVerbs: hubTile({ href: '#/en-verbs', emoji: '🔁', title: 'Глаголы EN', desc: '80 неправ. + 60 фразовых', tone: 't2', meta: '140' }),
-    draw: hubTile({ href: '#/draw', emoji: '✍️', title: 'Пропись кандзи/каны', desc: 'Каллиграфия на холсте', tone: 't4' }),
-    exam: hubTile({ href: '#/exam', emoji: '🎓', title: 'Пробные экзамены', desc: 'JLPT N5–N2 · EN A1–B2', tone: 't3' }),
-    daily: hubTile({ href: '#/daily', emoji: '🗓', title: 'План на сегодня', desc: '10-минутная тренировка дня', tone: 't4' }),
-    grEn: hubTile({ href: '#/grammar/en', emoji: '📐', title: t('tile_gr_en'), desc: t('tile_gr_en_d'), tone: 't2', meta: t('done_of', { done: enDone, total: enTot }), pct: pct(enDone, enTot) }),
-    grJp: hubTile({ href: '#/grammar/jp', emoji: '🇯🇵', title: t('tile_gr_jp'), desc: t('tile_gr_jp_d'), tone: 't1', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
+    decks: hubTile({ href: '#/decks', emoji: icon('decks'), title: t('tile_decks'), desc: t('tile_decks_d'), tone: 't1', meta: `${db.decks.length}` }),
+    oxford: hubTile({ href: '#/library/oxford-3000', emoji: 'EN', title: 'Oxford 5000', desc: `${oxTot.toLocaleString('ru-RU')} слов · A1–C1`, tone: 't2', meta: 'A1–C1' }),
+    genki: hubTile({ href: '#/genki', emoji: icon('genki'), title: 'Учебник Genki I', desc: '12 глав · задания + проверка в ИИ', tone: 't1', meta: t('done_of', { done: gDone, total: 12 }), pct: pct(gDone, 12) }),
+    vocabCheck: hubTile({ href: '#/vocab-check', emoji: icon('vocab-check'), title: 'Проверка словаря', desc: 'EN (A1–C1) и JP (N5–N2): Знаю / Не знаю', tone: 't3', meta: 'EN · JP' }),
+    jlpt: hubTile({ href: '#/library/jlpt-n5', emoji: 'JP', title: t('tile_jlpt'), desc: `${jpWordsTot.toLocaleString('ru-RU')} японских слов`, tone: 't1', meta: 'N5–N2' }),
+    reading: hubTile({ href: '#/reading', emoji: icon('reading'), title: t('tile_read'), desc: t('tile_read_d'), tone: 't3', meta: t('done_of', { done: rDone, total: rd.stories.length }), pct: pct(rDone, rd.stories.length) }),
+    jpRead: hubTile({ href: '#/jp-reading', emoji: icon('reading'), title: 'Чтение N5–N3 (JP)', desc: '50 японских историй', tone: 't1', meta: t('done_of', { done: jpRDone, total: (window.MANKIZ_JP_READING || []).length || 50 }), pct: pct(jpRDone, (window.MANKIZ_JP_READING || []).length || 50) }),
+    songs: hubTile({ href: '#/songs', emoji: icon('songs'), title: t('tile_songs'), desc: t('tile_songs_d'), tone: 't4', meta: t('done_of', { done: sDone, total: songs.length }), pct: pct(sDone, songs.length) }),
+    dialogues: hubTile({ href: '#/dialogues', emoji: icon('message'), title: 'Диалоги и слух', desc: '24 живых диалога EN + JP', tone: 't2', meta: `${(window.MANKIZ_DIALOGUES || []).length || 24}` }),
+    jpConj: hubTile({ href: '#/jp-conj', emoji: icon('zap'), title: 'Спряжения JP', desc: 'ます / て / た / ない / 可能', tone: 't1', meta: 'JP' }),
+    enVerbs: hubTile({ href: '#/en-verbs', emoji: icon('repeat'), title: 'Глаголы EN', desc: '80 неправ. + 60 фразовых', tone: 't2', meta: '140' }),
+    draw: hubTile({ href: '#/draw', emoji: icon('pen'), title: 'Пропись кандзи/каны', desc: 'Каллиграфия на холсте', tone: 't4' }),
+    exam: hubTile({ href: '#/exam', emoji: icon('award'), title: 'Пробные экзамены', desc: 'JLPT N5–N2 · EN A1–B2', tone: 't3' }),
+    daily: hubTile({ href: '#/daily', emoji: icon('calendar'), title: 'План на сегодня', desc: '10-минутная тренировка дня', tone: 't4' }),
+    grEn: hubTile({ href: '#/grammar/en', emoji: icon('grammar'), title: t('tile_gr_en'), desc: t('tile_gr_en_d'), tone: 't2', meta: t('done_of', { done: enDone, total: enTot }), pct: pct(enDone, enTot) }),
+    grJp: hubTile({ href: '#/grammar/jp', emoji: icon('grammar'), title: t('tile_gr_jp'), desc: t('tile_gr_jp_d'), tone: 't1', meta: t('done_of', { done: jpDone, total: jpTot }), pct: pct(jpDone, jpTot) }),
     kanji: hubTile({ href: '#/kanji', emoji: '漢', title: 'Кандзи N5–N2', desc: `${kTot} иероглифов + тест`, tone: 't1', meta: t('done_of', { done: kDone, total: kTot }), pct: pct(kDone, kTot) }),
-    kanjiBuild: hubTile({ href: '#/kanji-build', emoji: '🧩', title: 'Слова из кандзи', desc: '電 + 車 = 電車 · 60 формул', tone: 't4', meta: '60' }),
+    kanjiBuild: hubTile({ href: '#/kanji-build', emoji: icon('puzzle'), title: 'Слова из кандзи', desc: '電 + 車 = 電車 · 60 формул', tone: 't4', meta: '60' }),
     kana: hubTile({ href: '#/kana', emoji: 'あ', title: t('tile_kana'), desc: t('tile_kana_d'), tone: 't3' }),
-    test: hubTile({ href: '#/test', emoji: '🎯', title: 'Тест уровня', desc: db.profile?.level ? `Ваш уровень: ${db.profile.level}` : 'Определить A1–B2 за 2 мин', tone: 't2' }),
-    mistakes: hubTile({ href: '#/mistakes', emoji: '🩺', title: 'Ошибки', desc: 'Работа над слабыми местами', tone: 't5', meta: `${mistCnt}` }),
-    known: hubTile({ href: '#/known', emoji: '✓', title: t('tile_known'), desc: t('tile_known_d'), tone: 't3', meta: `${knownList().length}` }),
+    test: hubTile({ href: '#/test', emoji: icon('test'), title: 'Тест уровня', desc: db.profile?.level ? `Ваш уровень: ${db.profile.level}` : 'Определить A1–B2 за 2 мин', tone: 't2' }),
+    mistakes: hubTile({ href: '#/mistakes', emoji: icon('mistakes'), title: 'Ошибки', desc: 'Работа над слабыми местами', tone: 't5', meta: `${mistCnt}` }),
+    known: hubTile({ href: '#/known', emoji: icon('known'), title: t('tile_known'), desc: t('tile_known_d'), tone: 't3', meta: `${knownList().length}` }),
   };
 }
 
@@ -563,21 +571,19 @@ function viewDashboard() {
   );
 
   return `
-  <section class="dash-hero ${goalDone ? 'is-done' : ''}">
+  <section class="dash-hero ${goalDone ? 'is-done' : ''}" data-enter>
     <div class="dash-hero-main">
       <div class="dash-kicker-row">
         <span class="dash-kicker">${esc(dateStr)}</span>
-        <a class="dash-rank-chip" href="#/profile">${esc(rk.icon)} Ур. ${rk.lvl} · ${esc(rk.name)} · ${rk.xp.toLocaleString('ru-RU')} XP</a>
+        <a class="dash-rank-chip" href="#/profile">Ур. ${rk.lvl} · ${esc(rk.name)} · ${rk.xp.toLocaleString('ru-RU')} XP</a>
       </div>
       <h1>${esc(greeting())}</h1>
       <p class="dash-lead">${dueAll ? t('dash_due', { n: dueAll }) : esc(t('dash_nodue'))}</p>
       <div class="dash-cta">
         ${dueAll
-          ? `<button class="btn primary big" data-act="choose-study" data-id="all">${esc(t('dash_start'))}</button>`
-          : `<a class="btn primary big" href="#/reading">📖 ${esc(t('nav_reading'))}</a>`}
-        <a class="btn big" href="#/vocab-check">🎯 Проверить словарь</a>
-        <a class="btn big" href="#/genki">📘 Genki I</a>
-        ${hardN ? `<button class="btn big" data-act="choose-study" data-id="hard">${esc(t('hard_btn', { n: hardN }))}</button>` : ''}
+          ? `<button class="btn primary big" data-act="choose-study" data-id="all">${icon('play')}<span>Начать тренировку</span></button>`
+          : `<a class="btn primary big" href="#/reading">${icon('reading')}<span>${esc(t('nav_reading'))}</span></a>`}
+        <a class="btn big" href="#/vocab-check">${icon('vocab-check')}<span>Проверить словарь</span></a>
       </div>
     </div>
     <div class="dash-ring-wrap">
@@ -622,43 +628,43 @@ function viewDashboard() {
   <section class="studio-tracks">
     <div class="studio-track en-track">
       <div class="studio-track-head">
-        <span class="studio-track-tag">🇬🇧 ${esc(t('track_en_tag'))}</span>
-        ${db.profile?.level ? `<span class="badge new">${esc(db.profile.level)}</span>` : `<a class="sec-link" href="#/test">Тест →</a>`}
+        <span class="studio-track-tag">${esc(t('track_en_tag'))}</span>
+        ${db.profile?.level ? `<span class="badge new">${esc(db.profile.level)}</span>` : `<a class="sec-link" href="#/test">Тест уровня →</a>`}
       </div>
       <h3>${esc(t('track_en_title'))}</h3>
       <p>${esc(t('track_en_desc'))}</p>
       <div class="studio-pills">
-        <a class="studio-pill" href="#/library/oxford-3000">📚 Oxford 5000 (A1–C1)</a>
-        <a class="studio-pill" href="#/vocab-check/en">🎯 Проверить словарь EN</a>
-        <a class="studio-pill" href="#/grammar/en">📐 Грамматика</a>
-        <a class="studio-pill" href="#/reading">📖 80 историй</a>
-        <a class="studio-pill" href="#/en-verbs">🔁 Глаголы</a>
-        <a class="studio-pill" href="#/songs">💿 Песни и альбомы</a>
+        <a class="studio-pill" href="#/library/oxford-3000">${icon('decks')}<span>Oxford 5000 (A1–C1)</span></a>
+        <a class="studio-pill" href="#/vocab-check/en">${icon('vocab-check')}<span>Проверить словарь EN</span></a>
+        <a class="studio-pill" href="#/grammar/en">${icon('grammar')}<span>Грамматика</span></a>
+        <a class="studio-pill" href="#/reading">${icon('reading')}<span>80 историй</span></a>
+        <a class="studio-pill" href="#/en-verbs">${icon('repeat')}<span>Глаголы</span></a>
+        <a class="studio-pill" href="#/songs">${icon('songs')}<span>Песни и альбомы</span></a>
       </div>
     </div>
 
     <div class="studio-track jp-track">
       <div class="studio-track-head">
-        <span class="studio-track-tag">🇯🇵 ${esc(t('track_jp_tag'))}</span>
+        <span class="studio-track-tag">${esc(t('track_jp_tag'))}</span>
         ${db.profile?.jpLevel ? `<span class="badge new">JLPT ${esc(db.profile.jpLevel)}</span>` : `<a class="sec-link" href="#/exam">Экзамен →</a>`}
       </div>
       <h3>${esc(t('track_jp_title'))}</h3>
       <p>${esc(t('track_jp_desc'))}</p>
       <div class="studio-pills">
-        <a class="studio-pill" href="#/genki">📘 Учебник Genki I</a>
-        <a class="studio-pill" href="#/vocab-check/jp">🎯 Проверить словарь JP</a>
-        <a class="studio-pill" href="#/library/jlpt-n5">🏮 Словарь JLPT</a>
-        <a class="studio-pill" href="#/kanji">漢 1000 Кандзи</a>
-        <a class="studio-pill" href="#/kanji-build">🧩 Формулы слов</a>
-        <a class="studio-pill" href="#/grammar/jp">📐 Грамматика</a>
-        <a class="studio-pill" href="#/jp-conj">⚡ Спряжения</a>
-        <a class="studio-pill" href="#/draw">✍️ Пропись</a>
-        <a class="studio-pill" href="#/kana">あ Кана</a>
+        <a class="studio-pill" href="#/genki">${icon('genki')}<span>Учебник Genki I</span></a>
+        <a class="studio-pill" href="#/vocab-check/jp">${icon('vocab-check')}<span>Проверить словарь JP</span></a>
+        <a class="studio-pill" href="#/library/jlpt-n5">${icon('decks')}<span>Словарь JLPT</span></a>
+        <a class="studio-pill" href="#/kanji">${icon('learn')}<span>1000 Кандзи</span></a>
+        <a class="studio-pill" href="#/kanji-build">${icon('puzzle')}<span>Формулы слов</span></a>
+        <a class="studio-pill" href="#/grammar/jp">${icon('grammar')}<span>Грамматика</span></a>
+        <a class="studio-pill" href="#/jp-conj">${icon('zap')}<span>Спряжения</span></a>
+        <a class="studio-pill" href="#/draw">${icon('pen')}<span>Пропись</span></a>
+        <a class="studio-pill" href="#/kana">${icon('test')}<span>Кана</span></a>
       </div>
     </div>
   </section>
 
-  <div class="sec-head"><h2>✨ ${esc(t('dash_reco'))}</h2></div>
+  <div class="sec-head"><h2>${esc(t('dash_reco'))}</h2></div>
   <section class="reco-row">${recoCards()}</section>
 
   <div class="sec-head">
@@ -707,19 +713,19 @@ function viewLearnHub() {
   const tiles = sectionTiles();
   return `
   ${pageHead(esc(t('learn_title')), esc(t('learn_sub')), `
-    <button class="btn primary" data-act="open-cmd">🔍 ${esc(t('cmd_ph'))}</button>
+    <button class="btn primary" data-act="open-cmd">${icon('search')}<span>${esc(t('cmd_ph'))}</span></button>
   `)}
 
-  <div class="sec-head"><h2>📚 ${esc(t('learn_dicts'))}</h2></div>
+  <div class="sec-head"><h2>${esc(t('learn_dicts'))}</h2></div>
   <section class="hub-grid">${tiles.oxford}${tiles.jlpt}${tiles.vocabCheck}${tiles.decks}${tiles.known}</section>
 
-  <div class="sec-head"><h2>🎧 ${esc(t('learn_practice'))}</h2></div>
+  <div class="sec-head"><h2>${esc(t('learn_practice'))}</h2></div>
   <section class="hub-grid">${tiles.genki}${tiles.reading}${tiles.jpRead}${tiles.dialogues}${tiles.songs}${tiles.exam}${tiles.test}${tiles.daily}</section>
 
-  <div class="sec-head"><h2>📐 ${esc(t('learn_grammar'))}</h2></div>
+  <div class="sec-head"><h2>${esc(t('learn_grammar'))}</h2></div>
   <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.jpConj}${tiles.enVerbs}${tiles.mistakes}</section>
 
-  <div class="sec-head"><h2>漢 ${esc(t('learn_alpha'))}</h2></div>
+  <div class="sec-head"><h2>${esc(t('learn_alpha'))}</h2></div>
   <section class="hub-grid">${tiles.kanjiBuild}${tiles.kanji}${tiles.draw}${tiles.kana}</section>
 
   <div class="panel lib-search-box" style="margin-top:28px">

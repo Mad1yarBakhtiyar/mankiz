@@ -41,5 +41,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Zere Aldar Kose Studio running at http://localhost:${PORT}`);
+  console.log(`MankiZ running at http://localhost:${PORT}`);
 });

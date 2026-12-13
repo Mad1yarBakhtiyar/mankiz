@@ -81,7 +81,7 @@ function buildGenkiAiReport(lessonsList) {
   }
 
   lines.push('============================================================');
-  lines.push(`Экспортировано из Zere Aldar Kose Studio · ${new Date().toLocaleString('ru-RU')}`);
+  lines.push(`Экспортировано из MankiZ · ${new Date().toLocaleString('ru-RU')}`);
   return lines.join('\n');
 }
 

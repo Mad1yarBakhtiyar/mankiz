@@ -246,7 +246,7 @@ function applyTheme(theme) {
   const th = theme === 'light' ? 'light' : 'dark';
   if (document.documentElement?.dataset) document.documentElement.dataset.theme = th;
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', th === 'light' ? '#F6F4EF' : '#090B10');
+  if (meta) meta.setAttribute('content', th === 'light' ? '#F7F9F8' : '#0A0F12');
   document.querySelectorAll('.theme-btn').forEach(btn => {
     btn.innerHTML = typeof icon === 'function' ? icon(th === 'light' ? 'moon' : 'sun') : (th === 'light' ? '🌙' : '☀️');
     btn.title = th === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
