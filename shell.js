@@ -10,10 +10,10 @@
       nav_genki: 'Учебник Genki I', nav_vocab_check: 'Проверка словаря',
       nav_profile: 'Профиль и XP', nav_mistakes: 'Ошибки', nav_test: 'Тест уровня',
       nav_sec_main: 'Студия', nav_sec_practice: 'Практика', nav_sec_me: 'Прогресс',
-      cmd_ph: 'Поиск слов и курсов…', cmd_input_ph: 'Введите слово (EN / JP / RU) или название раздела…',
+      cmd_ph: 'Поиск…', cmd_input_ph: 'Введите слово (EN / JP / RU) или название раздела…',
       cmd_sec_nav: 'Быстрый переход', cmd_sec_words: 'Словарь и карточки',
       hello_morning: 'Доброе утро', hello_day: 'Добрый день', hello_evening: 'Добрый вечер', hello_night: 'Доброй ночи',
-      dash_due: 'Сегодня по расписанию: <b>{n}</b> карточек к повторению',
+      dash_due: 'Карточек на сегодня — <b>{n}</b>',
       dash_nodue: 'Все карточки на сегодня повторены — отличное время для истории, грамматики или любимого трека.',
       dash_start: '▶ Начать тренировку',
       dash_goal: 'цель дня',
@@ -556,101 +556,40 @@ function viewDashboard() {
   const acc = reviews ? Math.round((correct / reviews) * 100) + '%' : '—';
   const goal = db.settings.dailyGoal || 25;
   const goalPct = Math.min(100, Math.round((reviews / goal) * 100));
-  const goalDone = reviews >= goal;
+
   const rDone = typeof readingDoneCount === 'function' ? readingDoneCount() : 0;
   const jpRDone = Object.keys(db.jpReadingDone || {}).length;
   const rk = typeof userRank === 'function' ? userRank() : { lvl: 1, xp: 0, name: 'Новичок', icon: '🌱' };
   const tiles = sectionTiles();
   const topDecks = [...items].sort((a, b) => (b.c.new + b.c.learn + b.c.review) - (a.c.new + a.c.learn + a.c.review)).slice(0, 3);
 
-  const ringC = 326.73; // 2 * pi * 52
-  const ringOffset = (ringC - (ringC * goalPct) / 100).toFixed(2);
   const dateStr = new Date().toLocaleDateString(
     uiLang() === 'kk' ? 'kk-KZ' : uiLang() === 'en' ? 'en-US' : uiLang() === 'ja' ? 'ja-JP' : 'ru-RU',
     { weekday: 'long', day: 'numeric', month: 'long' }
   );
 
-  return `
-  <section class="dash-hero ${goalDone ? 'is-done' : ''}" data-enter>
-    <div class="dash-hero-main">
-      <div class="dash-kicker-row">
-        <span class="dash-kicker">${esc(dateStr)}</span>
-        <a class="dash-rank-chip" href="#/profile">Ур. ${rk.lvl} · ${esc(rk.name)} · ${rk.xp.toLocaleString('ru-RU')} XP</a>
-      </div>
-      <h1>${esc(greeting())}</h1>
-      <p class="dash-lead">${dueAll ? t('dash_due', { n: dueAll }) : esc(t('dash_nodue'))}</p>
-      <div class="dash-cta">
-        ${dueAll
-          ? `<button class="btn primary big" data-act="choose-study" data-id="all">${icon('play')}<span>Начать тренировку</span></button>`
-          : `<a class="btn primary big" href="#/reading">${icon('reading')}<span>${esc(t('nav_reading'))}</span></a>`}
-        <a class="btn big" href="#/vocab-check">${icon('vocab-check')}<span>Проверить словарь</span></a>
-      </div>
-    </div>
-    <div class="dash-ring-wrap">
-      <div class="dash-ring-card" title="${reviews} / ${goal}">
-        <svg class="dash-svg-ring" viewBox="0 0 120 120" aria-hidden="true">
-          <circle class="ring-track" cx="60" cy="60" r="52"/>
-          <circle class="ring-prog" cx="60" cy="60" r="52" stroke-dasharray="${ringC}" stroke-dashoffset="${ringOffset}"/>
-        </svg>
-        <div class="dash-ring-in">
-          <b>${reviews}<small>/${goal}</small></b>
-          <span>${esc(t('dash_goal'))}</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="dash-stats">
-    <a class="mini-stat s1" href="#/profile">
-      <div class="mini-stat-top"><span>${esc(t('dash_streak'))}</span>${icon('flame', 'flame')}</div>
-      <b>${streak()}</b>
-    </a>
-    <div class="mini-stat s2">
-      <div class="mini-stat-top"><span>${esc(t('dash_acc'))}</span>${icon('test')}</div>
-      <b>${acc}</b>
-    </div>
-    <a class="mini-stat s3" href="#/known">
-      <div class="mini-stat-top"><span>${esc(t('dash_known'))}</span>${icon('known')}</div>
-      <b>${knownList().length}</b>
-    </a>
-    <a class="mini-stat s4" href="#/reading">
-      <div class="mini-stat-top"><span>${esc(t('dash_read'))}</span>${icon('reading')}</div>
-      <b>${rDone + jpRDone}</b>
-    </a>
-  </section>
-
-  ${typeof dailyPlanCardHtml === 'function' ? dailyPlanCardHtml() : ''}
-
-  <div class="sec-head">
-    <h2>${esc(t('dash_tracks'))}</h2>
-    <a class="sec-link" href="#/library">${esc(t('nav_learn'))} →</a>
-  </div>
-  <section class="studio-tracks">
-    <div class="studio-track en-track">
-      <div class="studio-track-head">
-        <span class="studio-track-tag">${esc(t('track_en_tag'))}</span>
-        ${db.profile?.level ? `<span class="badge new">${esc(db.profile.level)}</span>` : `<a class="sec-link" href="#/test">Тест уровня →</a>`}
-      </div>
-      <h3>${esc(t('track_en_title'))}</h3>
-      <p>${esc(t('track_en_desc'))}</p>
-      <div class="studio-pills">
+  const labels = ({
+    ru:['Тренировка дня','Все упражнения','Мои языки'],
+    kk:['Күн жаттығуы','Барлық жаттығулар','Менің тілдерім'],
+    en:['Daily practice','All exercises','My languages'],
+    ja:['今日の練習','すべての練習','学習言語']
+  })[uiLang()] || ['Daily practice','All exercises','My languages'];
+  const course = (lang, level, path, links) => `
+    <article class="course ${lang}">
+      <a class="course-title" href="#/${path}">
+        <i aria-hidden="true">${lang==='en'?'Aa':'あ'}</i>
+        <div><h3>${esc(t('track_'+lang+'_title'))}</h3><small>${level}</small></div><span>↗</span>
+      </a>
+      <div class="quick-links">${links.map(([url,name])=>`<a href="#/${url}">${esc(name)}</a>`).join('')}</div>
+      <details><summary>${labels[1]}</summary>
+        <div class="studio-pills">${lang==='en' ? `
         <a class="studio-pill" href="#/library/oxford-3000">${icon('decks')}<span>Oxford 5000 (A1–C1)</span></a>
         <a class="studio-pill" href="#/vocab-check/en">${icon('vocab-check')}<span>Проверить словарь EN</span></a>
         <a class="studio-pill" href="#/grammar/en">${icon('grammar')}<span>Грамматика</span></a>
         <a class="studio-pill" href="#/reading">${icon('reading')}<span>80 историй</span></a>
         <a class="studio-pill" href="#/en-verbs">${icon('repeat')}<span>Глаголы</span></a>
         <a class="studio-pill" href="#/songs">${icon('songs')}<span>Песни и альбомы</span></a>
-      </div>
-    </div>
-
-    <div class="studio-track jp-track">
-      <div class="studio-track-head">
-        <span class="studio-track-tag">${esc(t('track_jp_tag'))}</span>
-        ${db.profile?.jpLevel ? `<span class="badge new">JLPT ${esc(db.profile.jpLevel)}</span>` : `<a class="sec-link" href="#/exam">Экзамен →</a>`}
-      </div>
-      <h3>${esc(t('track_jp_title'))}</h3>
-      <p>${esc(t('track_jp_desc'))}</p>
-      <div class="studio-pills">
+      <a class="studio-pill" href="#/test">${esc(t("nav_test"))}</a>` : `
         <a class="studio-pill" href="#/genki">${icon('genki')}<span>Учебник Genki I</span></a>
         <a class="studio-pill" href="#/vocab-check/jp">${icon('vocab-check')}<span>Проверить словарь JP</span></a>
         <a class="studio-pill" href="#/library/jlpt-n5">${icon('decks')}<span>Словарь JLPT</span></a>
@@ -660,9 +599,33 @@ function viewDashboard() {
         <a class="studio-pill" href="#/jp-conj">${icon('zap')}<span>Спряжения</span></a>
         <a class="studio-pill" href="#/draw">${icon('pen')}<span>Пропись</span></a>
         <a class="studio-pill" href="#/kana">${icon('test')}<span>Кана</span></a>
-      </div>
+      <a class="studio-pill" href="#/exam">JLPT</a>`}</div>
+      </details>
+    </article>`;
+  return `
+  <header class="today">
+    <div><h1>${esc(greeting())}!</h1><div>${esc(dateStr)}</div></div>
+    <a href="#/profile">${icon('zap')} ${rk.xp.toLocaleString()} XP <span>${esc(rk.name)}</span></a>
+  </header>
+  <section class="sunrise">
+    <div class="lesson">
+      <h2>${labels[0]}</h2>
+      <p>${dueAll ? t('dash_due',{n:dueAll}) : esc(t('dash_nodue'))}</p>
+      ${dueAll ? `<button class="btn primary" data-act="choose-study" data-id="all">${icon('play')}${esc(t('dash_start').replace('▶','').trim())}</button>` :
+        `<a class="btn primary" href="#/reading">${icon('reading')}${esc(t('nav_reading'))}</a>`}
     </div>
   </section>
+  <section class="numbers">
+    <a class="target" href="#/settings"><div><small>${esc(t('dash_goal'))}</small><b>${reviews} / ${goal}</b></div><div class="meter"><i style="width:${goalPct}%"></i></div></a>
+    ${[['profile','flame',streak(),'dash_streak'],['profile','test',acc,'dash_acc'],['known','known',knownList().length,'dash_known'],['reading','reading',rDone+jpRDone,'dash_read']].map(([url,key,val,label])=>`
+      <a href="#/${url}"><i>${icon(key)}</i><div><b>${val}</b><small>${esc(t(label))}</small></div></a>`).join('')}
+  </section>
+  <div class="sec-head"><h2>${labels[2]}</h2><a class="sec-link" href="#/library">${esc(t('nav_learn'))} →</a></div>
+  <section class="courses">
+    ${course('en','CEFR · A1 – C1','library/oxford-3000',[['library/oxford-3000','Oxford 5000'],['grammar/en',t('nav_grammar')],['reading',t('nav_reading')]])}
+    ${course('jp','JLPT · N5 – N2','genki',[['genki','Genki I'],['library/jlpt-n5','JLPT'],['grammar/jp',t('nav_grammar')]])}
+  </section>
+  ${typeof dailyPlanCardHtml === 'function' ? dailyPlanCardHtml() : ''}
 
   <div class="sec-head"><h2>${esc(t('dash_reco'))}</h2></div>
   <section class="reco-row">${recoCards()}</section>

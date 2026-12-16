@@ -44,7 +44,7 @@ function newCard(deckId, front, back, example = '', reading = '', exampleRu = ''
   };
 }
 
-const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, shuffleStudy: true, theme: 'dark', uiLang: 'ru', grammarLang: '', syncUrl: '', syncKey: '', syncId: '' };
+const DEFAULT_SETTINGS = { newPerDay: 20, dailyGoal: 25, sound: true, haptics: true, autoSpeak: false, showRomaji: true, shuffleStudy: true, theme: 'light', uiLang: 'ru', grammarLang: '', syncUrl: '', syncKey: '', syncId: '' };
 
 function seed() {
   const id = uid();
@@ -246,7 +246,7 @@ function applyTheme(theme) {
   const th = theme === 'light' ? 'light' : 'dark';
   if (document.documentElement?.dataset) document.documentElement.dataset.theme = th;
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', th === 'light' ? '#F7F9F8' : '#0A0F12');
+  if (meta) meta.setAttribute('content', th === 'light' ? '#f7f7fc' : '#141420');
   document.querySelectorAll('.theme-btn').forEach(btn => {
     btn.innerHTML = typeof icon === 'function' ? icon(th === 'light' ? 'moon' : 'sun') : (th === 'light' ? '🌙' : '☀️');
     btn.title = th === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';

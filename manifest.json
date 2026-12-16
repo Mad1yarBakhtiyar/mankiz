@@ -3,8 +3,8 @@
   "short_name": "MankiZ",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#090E10",
-  "theme_color": "#06525C",
+  "background_color": "#f7f7fc",
+  "theme_color": "#6848e8",
   "icons": [
     {
       "src": "icon.svg",
