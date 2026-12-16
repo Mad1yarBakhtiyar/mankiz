@@ -19,7 +19,7 @@ const moki=(()=>{
  const tabs=()=>`<div class="mtabs">${btn('en','English',jp()?'':'on')}${btn('jp','日本語',jp()?'on':'')}</div>`;
  const balance=()=>`<a class="balance" href="#/locker">🪙 ${me().money}</a>`;
  const label=()=>txt('Почта Моки','Moki Mail','Моки поштасы','モキの郵便局');
- const header=()=>`<div class="mrow">${tabs()}${balance()}</div>`;
+ const header=()=>'';
  function home(){
   const idx=next(),complete=route().pos===all().length*5&&pendingGate()<0;
   return `${header()}<section class="mokibanner">${pet()}<div class="postText"><small>${label()}　/　${levels()[Math.floor(idx/5)]}　·　${idx+1} / ${all().length}</small>
@@ -32,7 +32,7 @@ const moki=(()=>{
   const d=dailyState(),log=db.history[dateKey()]||{},r=(log.games||0)+(log.reviews||0),mist=mistakesList().length;
   const completed=(v,n)=>Math.min(n,v||0)+' / '+n;
   return [
-   ['message',label(),completed(d.mail,1),d.mail>0,'journey/'+next()],
+   ['message',label(),completed(d.mail,1),d.mail>0,spot().url],
    ['test',txt('Викторина дня','Daily quiz','Күн сынағы','今日のクイズ'),completed(d.lab,1),d.lab>0,'lab'],
    ['reading',txt('Чтение или диалог','Read or talk','Оқу не диалог','読解・会話'),completed(d.dialogue,1),d.dialogue>0,jp()?'jp-reading':'reading'],
    mist||d.fixed?['known',t('nav_mistakes'),completed(d.fixed,1),d.fixed>0,'mistakes']:['repeat',txt('Карточки или речь','Cards or speaking','Карточка не сөйлеу','単語・会話'),d.spoke?'✓':completed(r,5),!!d.spoke||r>=5,'studio']
@@ -143,7 +143,7 @@ const moki=(()=>{
  }
  function shop(){
    const p=me();
-   return `${header()}<h1>Коллекция Моки</h1><p>Помоги Моки с почтой, пройди викторину или закрой план дня, чтобы заработать монеты.</p>${btn("freeze","Восстановить вчерашний пропуск · 20 🪙")}
+   return `${header()}<div class="sheetHead"><h1>Коллекция Моки</h1>${balance()}</div><p>Помоги Моки с почтой, пройди викторину или закрой план дня, чтобы заработать монеты.</p>${btn("freeze","Восстановить вчерашний пропуск · 20 🪙")}
     <section class="panel"><h3>Марки · ${p.stamps.length}</h3><p>Печати · ${levels().filter(l=>route().best[l]>=8).join(' · ')||'Пройди контрольную точку на карте'}</p><div class="stamps">${Array.from({length:7},(_,i)=>`<b title="${p.stamps[Math.max(0,Math.floor((p.stamps.length-1)/7)*7)+i]||''}">${i<((p.stamps.length-1)%7+1)?['🌙','🦋','🌸','🍵','🍁','🌊','🏯'][i]:i+1}</b>`).join('')}</div><p>${a('lab','Викторина дня →')}</p></section>
     <div class="wardrobe">${prizes.map(([name,cost],i)=>`<div class="panel">${pet(i)}<b>${name}</b>${btn('buy'+i,p.style===i?'✓ Надето':p.owned.includes(i)?'Надеть':cost+' 🪙')}</div>`).join('')}</div>`
  }
@@ -193,12 +193,12 @@ const moki=(()=>{
  function stats(){
    const p=me(),days=Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return db.history[dateKey(d)]||{}});
    const sum=(i)=>days.slice(i,i+7).reduce((s,d)=>s+activity(d),0);
-   const due=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return db.cards.filter(c=>c.state==='review'&&dateKey(new Date(c.due))===dateKey(d)).length});
+   const activeDecks=new Set(glass.decks().map(d=>d.id));const due=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return db.cards.filter(c=>activeDecks.has(c.deckId)&&c.state==='review'&&dateKey(new Date(c.due))===dateKey(d)).length});
    return `<section class="panel sectionM">${header()}<h2>${label()} · ${route().pos} / ${all().length*5}</h2>${bar(route().pos,all().length*5)}
     <p>Активное время за неделю · ${Math.floor(days.slice(0,7).reduce((s,d)=>s+(d.seconds||0),0)/60)} мин</p><p>Учебные действия за 7 дней · <b>${sum(0)}</b>　Предыдущие 7 дней · ${sum(7)}</p>
     <p>Повторения по дням, начиная с сегодня · ${due.join(' / ')}</p>
     ${Object.entries(p.skills).filter(([k])=>k.startsWith(lang()+':')).map(([k,[good,total]])=>`<p>${esc(k.split(':')[1])} · ${good}/${total}</p>${bar(good,total)}`).join('')}
-    <div class="btns">${a('locker','Коллекция · '+p.stamps.length,true)} ${a('trail','Карта')} ${a('settings',t('nav_settings'))}</div>
+    <div class="btns">${a('locker','Коллекция · '+p.stamps.length,true)} ${a('trail','Карта')} ${a('settings',t('nav_settings'))} ${a('mistakes',t('nav_mistakes'))}</div>
     <details><summary>История экзаменов</summary>${(db.examHistory||[]).slice().reverse().map(x=>`<p>${esc(x.date)} · ${esc(x.name)} · ${Number(x.score)}%</p>`).join('')||'Пройди первый экзамен'}</details></section>`
  }
  function settings(){return `<section class="panel"><h3>Персонализация</h3>${tabs()}<label>Имя<input id="student" maxlength="32" value="${esc(db.settings.student||'')}"></label><label>Голос английского<select id="accent"><option value="en-GB">Британский</option><option value="en-US">Американский</option></select></label><p>Голоса зависят от браузера.</p>${btn('restore','Восстановить копию до импорта')}</section>`}
@@ -275,7 +275,7 @@ const moki=(()=>{
    });
    return header()+`<div class="panel mission"><h2>Мои тексты</h2><p>Вставь отрывок или открой TXT до 40 000 знаков.</p>
     <input type="file" id="myFile" accept="text/plain,.txt"><textarea id="ownText" rows="6" maxlength="40000" placeholder="Текст"></textarea><textarea id="myNotes" maxlength="2000" placeholder="Новые слова и заметки"></textarea><button class="btn primary" id="saveText">Сохранить</button></div>
-    <div id="notelist">${items.map((item,i)=>`<details class="panel sectionM"><summary>${esc(item.text.slice(0,55))}…</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.text)}</p><p class="muted">${esc(item.note)}</p><button class="btn" data-read="1" data-i="${i}">▶ Первые 1 500 знаков</button> <button class="btn" data-i="${i}">Удалить</button></details>`).join('')}</div>`
+    <div id="notelist">${items.map((item,i)=>item.lang!==lang()?'':`<details class="panel sectionM"><summary>${esc(item.text.slice(0,55))}…</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.text)}</p><p class="muted">${esc(item.note)}</p><button class="btn" data-read="1" data-i="${i}">▶ Первые 1 500 знаков</button> <button class="btn" data-i="${i}">Удалить</button></details>`).join('')}</div>`
  }
 
 
@@ -288,7 +288,7 @@ const moki=(()=>{
  }
  document.addEventListener('click',e=>{
   const k=e.target.closest('[data-m]')?.dataset.m;if(!k)return;
-  if(k==='en'||k==='jp'){db.settings.track=k;me().phrase=0;save();stop();if(currentRoute==='journey')location.hash='#/trail';else render()}
+  if(k==='en'||k==='jp'){stop();glass.select(k)}
   if(k==='freeze')freeze();if(k==='lab')paint('lab');
   if(k==='phrase'){stop();me().phrase=((me().phrase||0)+1)%all().length;save();paint('studio')}
   if(k.startsWith('say:')||k.startsWith('slow:'))speak(k.slice(k.indexOf(':')+1),speech(),k.startsWith('slow')?.64:.93);
@@ -302,7 +302,11 @@ const moki=(()=>{
   }
  });
  function show(name,p1){replay=null;paint(name,p1)}
- return {home,plan,stats,settings,mountSettings,render:show,coins,label,txt,lang}
+ function spot(){
+   const idx=next(),pos=route().pos,limit=all().length,gate=pendingGate(),complete=pos===limit*5&&gate<0;
+   return {idx,pos,limit,gate:gate>=0,complete,url:complete?'trail':gate>=0?'world/'+gate:'journey/'+idx,place:all()[idx][0],lv:levels()[Math.floor(idx/5)]}
+ }
+ return {home,plan,stats,settings,mountSettings,render:show,coins,label,txt,lang,spot}
 })();
 
 

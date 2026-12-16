@@ -93,23 +93,23 @@ function renderProfile() {
   const rk = userRank();
   const achs = getAchievements();
   const unlocked = achs.filter(a => a.ok).length;
-  const lvl = db.profile?.level;
+  const lvl = glass.jp()?db.profile?.jpLevel:db.profile?.level;
   const mistCnt = totalMistakesCount();
 
   app.innerHTML = `
-  ${typeof pageHead === 'function' ? pageHead('🏆 Профиль и прогресс', 'Уровень, опыт XP, ачивки и карта активности') : '<h1>🏆 Профиль</h1>'}
+  ${typeof pageHead === 'function' ? pageHead('Профиль', 'Общая статистика и прогресс курса') : '<h1>🏆 Профиль</h1>'}
 
-  ${savedLinks()}${moki.stats()}${radio.tile()}
+  ${savedLinks()}${moki.stats()}${glass.jp()?'':radio.tile()}
   <section class="panel prof-rank-card">
     <div class="prof-rank-top">
-      <div class="prof-avatar">${rk.icon}</div>
+      <div class="prof-avatar"><img src="moki.svg" alt="Моки" width="62"></div>
       <div class="prof-rank-info">
         <div class="prof-lvl-pill">Уровень ${rk.lvl} · ${esc(rk.name)}</div>
         <div class="prof-xp-big">${rk.xp.toLocaleString('ru-RU')} <span>XP</span></div>
         <div class="muted">${rk.lvl < 10 ? `До следующего уровня: ${rk.nextXp - rk.xp} XP` : 'Максимальный ранг достигнут! 👑'}</div>
       </div>
       <div class="btns">
-        <a class="btn primary" href="#/test">${lvl ? `🎯 Уровень: ${esc(lvl)} (пересдать)` : '🎯 Определить уровень'}</a>
+        <a class="btn primary" href="#/${glass.jp()?"exam":"test"}">${lvl ? `🎯 Уровень: ${esc(lvl)} (пересдать)` : '🎯 Определить уровень'}</a>
         <a class="btn" href="#/mistakes">🩺 Ошибки (${mistCnt})</a>
       </div>
     </div>

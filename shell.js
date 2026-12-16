@@ -222,73 +222,7 @@ function navKeyFor(name) {
   return 'home';
 }
 
-function renderNav(activeKey) {
-  const side = $('#side-nav');
-  const mob = $('#mobile-nav');
-  const cmdLbl = $('#cmd-trigger-label');
-  if (cmdLbl) cmdLbl.textContent = t('cmd_ph');
-
-  const dueAll = typeof db !== 'undefined' && Array.isArray(db.decks)
-    ? db.decks.reduce((s, d) => { const c = deckCounts(d.id); return s + c.new + c.learn + c.review; }, 0)
-    : 0;
-  const mistCnt = typeof totalMistakesCount === 'function' ? totalMistakesCount() : 0;
-  const knownCnt = typeof knownList === 'function' ? knownList().length : 0;
-
-  const groups = [
- ['nav_sec_main',[
-  ['home','#/','nav_dash',''],
-  ['trail','#/trail',moki.label(),''],
-  ['decks','#/decks','nav_decks',dueAll?'<em class="side-badge">'+dueAll+'</em>':''],
-  ['learn','#/library','nav_learn',''],
-  ['practice','#/practice','nav_sec_practice','']
- ]],
- ['nav_sec_me',[
-  ['mistakes','#/mistakes','nav_mistakes',mistCnt?'<em class="side-badge hot">'+mistCnt+'</em>':''],
-  ['profile','#/profile','nav_profile',''],
-  ['locker','#/locker',moki.txt('Коллекция','Collection','Жинақ','コレクション'),''],
-  ['settings','#/settings','nav_settings','']
- ]]
- ];
-  const lbl = k => (I18N[uiLang()]?.[k] || I18N.ru?.[k] || k);
-  if (side && side.innerHTML !== undefined) {
-    side.innerHTML = groups.map(([title, items]) => `
-      ${title ? `<div class="side-sec">${esc(t(title))}</div>` : ''}
-      ${items.map(([key, href, label, badge]) => `
-        <a href="${href}" class="side-link ${activeKey === key ? 'active' : ''}">${icon(key)}<span>${esc(lbl(label))}</span>${badge}</a>`).join('')}
-    `).join('');
-  }
-  if (mob && mob.innerHTML !== undefined) {
-    const learnActive = ['learn', 'reading', 'songs', 'grammar', 'test'].includes(activeKey);
-    const profActive = ['profile', 'mistakes', 'known'].includes(activeKey);
-    const mItems=[
- ['home','#/','nav_dash',activeKey==='home'],['trail','#/trail',moki.txt('Путь','Path','Жол','旅'),activeKey==='trail'],
- ['decks','#/decks','nav_decks',activeKey==='decks'],['practice','#/practice','nav_sec_practice',activeKey==='practice'],
- ['profile','#/profile',moki.txt('Профиль','Profile','Профиль','プロフィール'),profActive||['settings','locker'].includes(activeKey)]];
-    mItems.splice(3,0,['learn','#/library','nav_learn',learnActive]);
-    mob.innerHTML = mItems.map(([key, href, label, on]) =>
-      `<a href="${href}" class="${on ? 'active' : ''}">${icon(key)}<span>${esc(lbl(label))}</span></a>`).join('');
-  }
-
-  const st = typeof streak === 'function' ? streak() : 0;
-  const rk = typeof userRank === 'function' ? userRank() : { lvl: 1, xp: 0, pct: 0, name: 'Beginner', icon: '🌱' };
-  const sideStreak = $('#side-streak');
-  if (sideStreak && sideStreak.innerHTML !== undefined) {
-    sideStreak.href = '#/profile';
-    sideStreak.innerHTML = `
-      <div class="side-streak-row">
-        ${icon('flame', 'flame')}
-        <div>
-          <b>${st} дн · ${rk.xp.toLocaleString('ru-RU')} XP</b>
-          <span>Ур. ${rk.lvl} · ${esc(rk.name || '')}</span>
-        </div>
-      </div>
-      <div class="side-streak-bar"><div style="width:${rk.pct || 0}%"></div></div>`;
-  }
-  const topStreak = $('#top-streak');
-  if (topStreak && topStreak.innerHTML !== undefined) {
-    topStreak.innerHTML = `${icon('flame', 'flame')}<b>${st}</b>`;
-  }
-}
+function renderNav(activeKey){glass.prepare(location.hash.slice(2).split('/')[0])}
 
 /* ---------- Глобальный быстрый поиск и переходы (Ctrl+K) ---------- */
 function openCommandPalette() {
@@ -296,10 +230,10 @@ function openCommandPalette() {
   const quickLinks = [
     {ic:'✉',title:moki.label(),sub:'Сюжетная карта',href:'#/trail'},
     {ic:'🎙',title:'Речь',sub:'Запись голоса',href:'#/studio'},
-    ...db.decks.map(d=>({ic:'▣',title:d.name,sub:'Колода',href:'#/deck/'+d.id})),
+    ...glass.decks().map(d=>({ic:'▣',title:d.name,sub:'Колода',href:'#/deck/'+d.id})),
     { ic: '🏠', title: t('nav_dash'), sub: 'Дашборд, цель дня и рекомендации', href: '#/' },
     { ic: '📘', title: 'Учебник Genki I (Уроки 1–12)', sub: 'Диалоги, словарь, грамматика, задания и экспорт для ИИ', href: '#/genki' },
-    { ic: '🎯', title: 'Проверка словарного запаса (EN / JP)', sub: 'Слова A1–C1 и N5–N2 подряд: «Знаю / Не знаю»', href: '#/vocab-check' },
+    { ic: '🎯', title: 'Проверка словарного запаса (EN / JP)', sub: 'Слова A1–C1 и N5–N2 подряд: «Знаю / Не знаю»', href: '#/vocab-check/'+moki.lang() },
     { ic: '🗂', title: t('tile_decks'), sub: t('tile_decks_d'), href: '#/decks' },
     { ic: '🇬🇧', title: 'Oxford 5000 (A1–C1)', sub: '4 981 английских слов по уровням и темам', href: '#/library/oxford-3000' },
     { ic: '🇯🇵', title: 'JLPT N5–N2 Словарь', sub: 'Японские слова с чтением и примерами', href: '#/library/jlpt-n5' },
@@ -313,17 +247,17 @@ function openCommandPalette() {
     { ic: '📖', title: t('tile_read'), sub: '82 истории A1–C2 с переводом по клику', href: '#/reading' },
     { ic: '⛩️', title: 'Японское чтение (N5–N1)', sub: '52 истории на японском языке', href: '#/jp-reading' },
     { ic: '🎙️', title: 'Park Radio', sub: 'Сюжетные диалоги English A1–C1', href: '#/story' },
-    { ic: '🗣️', title: 'Диалоги и аудирование', sub: '24 живых диалога EN + JP и ролевая игра', href: '#/dialogues' },
+    { ic: '🗣️', title: 'Диалоги и аудирование', sub: 'Диалоги и ролевая игра', href: '#/dialogues' },
     { ic: '🎧', title: t('tile_songs'), sub: 'Клипы YouTube, сленг и истории альбомов', href: '#/songs' },
     { ic: '🎓', title: 'Пробные экзамены Mock Exam', sub: 'JLPT N5–N2 и English CEFR A1–C1', href: '#/exam' },
     { ic: '🎯', title: 'Тест уровня английского', sub: 'Определите свой CEFR за 2 минуты', href: '#/test' },
     { ic: '🩺', title: 'Работа над ошибками', sub: 'Разбор всех промахов из тестов и колод', href: '#/mistakes' },
-  ];
+  ].filter(x=>glass.searchAllowed(x.href));
 
   openModal(`
     <div class="cmd-head">
       ${icon('search')}
-      <input id="cmd-inp" placeholder="${esc(t('cmd_input_ph'))}" autocomplete="off">
+      <input id="cmd-inp" placeholder="${esc(t('cmd_ph'))}" autocomplete="off">
       <button type="button" class="icon-btn" data-act="close" aria-label="Закрыть">✕</button>
     </div>
     <div id="cmd-results" class="cmd-list"></div>
@@ -340,8 +274,8 @@ function openCommandPalette() {
       let wordHitsHtml = '';
       if (q.length >= 1 && typeof getCourses === 'function') {
         const hits = [];
-        const own = db.cards.filter(c=>[c.front,c.back,c.reading].some(s=>s?.toLowerCase().includes(q))).slice(0,8);
-        for (const c of getCourses()) {
+        const own = glass.decks().flatMap(d=>deckCards(d.id)).filter(c=>[c.front,c.back,c.reading].some(s=>s?.toLowerCase().includes(q))).slice(0,8);
+        for (const c of getCourses().filter(c=>(c.lang==='ja-JP')===glass.jp())) {
           for (const w of c.words) {
             if (w[0].toLowerCase().includes(q) || w[1].toLowerCase().includes(q) || w[4].toLowerCase().includes(q) || (w[7] && w[7].toLowerCase().includes(q))) {
               hits.push({ c, w });
@@ -547,47 +481,9 @@ function recoCards() {
   return out.join('');
 }
 
-function viewDashboard() {
-  const items = db.decks.map(d => ({ d, c: deckCounts(d.id) }));
-  const dueAll = items.reduce((s, { c }) => s + c.new + c.learn + c.review, 0);
-  const hardN = hardCards().length;
-  const h = db.history[dateKey()] || {};
-  const reviews = (h.reviews || 0) + (h.games || 0);
-  const correct = (h.correct || 0) + (h.gamesCorrect || 0);
-  const acc = reviews ? Math.round((correct / reviews) * 100) + '%' : '—';
-  const goal = db.settings.dailyGoal || 25;
-  const goalPct = Math.min(100, Math.round((activity(h) / goal) * 100));
-
-  const rDone = typeof readingDoneCount === 'function' ? readingDoneCount() : 0;
-  const jpRDone = Object.keys(db.jpReadingDone || {}).length;
-  const rk = typeof userRank === 'function' ? userRank() : { lvl: 1, xp: 0, name: 'Новичок', icon: '🌱' };
-  const tiles = sectionTiles();
-  const topDecks = [...items].sort((a, b) => (b.c.new + b.c.learn + b.c.review) - (a.c.new + a.c.learn + a.c.review)).slice(0, 3);
-
-  const dateStr = new Date().toLocaleDateString(
-    uiLang() === 'kk' ? 'kk-KZ' : uiLang() === 'en' ? 'en-US' : uiLang() === 'ja' ? 'ja-JP' : 'ru-RU',
-    { weekday: 'long', day: 'numeric', month: 'long' }
-  );
-
-  return `
-  <header class="today">
-    <div><h1>${esc(greeting())}${db.settings.student?', '+esc(db.settings.student):''}!</h1><div>${esc(dateStr)}</div></div>
-    <a href="#/profile">${icon('zap')} ${rk.xp.toLocaleString()} XP <span>${esc(rk.name)}</span></a>
-  </header>
-  ${moki.home()}
-  <section class="numbers">
-    <a class="target" href="#/settings"><div><small>${esc(t('dash_goal'))}</small><b>${activity(h)} / ${goal}</b></div><div class="meter"><i style="width:${goalPct}%"></i></div></a>
-    ${[['profile','flame',streak(),'dash_streak'],['profile','test',acc,'dash_acc'],['known','known',knownList().length,'dash_known'],['reading','reading',rDone+jpRDone,'dash_read']].map(([url,key,val,label])=>`
-      <a href="#/${url}"><i>${icon(key)}</i><div><b>${val}</b><small>${esc(t(label))}</small></div></a>`).join('')}
-  </section>
-  <div class="mrow actionsBottom"><a class="btn" href="#/decks">${t('nav_decks')} · ${dueAll}</a>
-  ${dueAll?'<button class="btn primary" data-act="choose-study" data-id="all">'+esc(t('dash_start'))+'</button>':''}
-  <a class="btn" href="#/library">${t('nav_learn')} →</a></div>`;
-}
-
-/* ---------- Колоды (#/decks) ---------- */
+function viewDashboard(){return glass.home()}
 function viewDecks() {
-  const items = db.decks.map(d => ({ d, c: deckCounts(d.id) }));
+  const items = glass.decks().map(d => ({ d, c: deckCounts(d.id) }));
   const dueAll = items.reduce((s, { c }) => s + c.new + c.learn + c.review, 0);
   const hardN = hardCards().length;
   return `
@@ -606,29 +502,4 @@ function viewDecks() {
 }
 
 /* ---------- Хаб «Учиться / Библиотека» (#/library) ---------- */
-function viewLearnHub() {
-  const tiles = sectionTiles();
-  return `
-  ${pageHead(esc(t('learn_title')), esc(t('learn_sub')), `
-    <button class="btn primary" data-act="open-cmd">${icon('search')}<span>${esc(t('cmd_ph'))}</span></button>
-  `)}
-
-  <div class="sec-head"><h2>${esc(t('learn_dicts'))}</h2></div>
-  <section class="hub-grid">${tiles.oxford}${tiles.jlpt}${tiles.vocabCheck}${tiles.decks}${tiles.known}</section>
-
-  <div class="sec-head"><h2>${esc(t('learn_practice'))}</h2></div>
-  <section class="hub-grid">${tiles.genki}${tiles.reading}${tiles.jpRead}${tiles.dialogues}${tiles.songs}${tiles.exam}${tiles.test}${tiles.daily}</section>
-
-  <div class="sec-head"><h2>${esc(t('learn_grammar'))}</h2></div>
-  <section class="hub-grid">${tiles.grEn}${tiles.grJp}${tiles.jpConj}${tiles.enVerbs}${tiles.mistakes}</section>
-
-  <div class="sec-head"><h2>${esc(t('learn_alpha'))}</h2></div>
-  <section class="hub-grid">${tiles.kanjiBuild}${tiles.kanji}${tiles.draw}${tiles.kana}</section>
-
-  <div class="panel lib-search-box" style="margin-top:28px">
-    <h3>${esc(t('lib_search_title'))}</h3>
-    <input id="lib-global-search" placeholder="${esc(t('lib_search_ph'))}">
-    <div id="lib-search-results" class="lib-word-list"></div>
-  </div>`;
-}
-
+function viewLearnHub(){return glass.directory("library")}

@@ -412,12 +412,12 @@ function isDlgDone(id) { return Boolean(dlgDoneMap()[id]); }
 
 function renderDialoguesList() {
   const app = $('#app');
-  const all = dialoguesData();
-  const list = dlgFilter.lang === 'all' ? all : all.filter(x => x.lang === dlgFilter.lang);
+  const all = dialoguesData().filter(x=>x.lang===moki.lang());
+  const list=all;
   const done = all.filter(x => isDlgDone(x.id)).length;
   app.innerHTML = `
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
-  ${radio.tile()}
+  ${glass.jp()?'':radio.tile()}
   <div class="row-between">
     <div>
       <h1>🎧 ${trPick('Аудирование и живые диалоги', 'Тыңдалым және тірі диалогтар')}</h1>
@@ -425,11 +425,7 @@ function renderDialoguesList() {
     </div>
     <div class="btns">
       ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
-      <div class="lvl-switch">
-        <button class="lvl-tab ${dlgFilter.lang === 'all' ? 'active' : ''}" data-act="dlg-lang" data-l="all">Все (${all.length})</button>
-        <button class="lvl-tab ${dlgFilter.lang === 'en' ? 'active' : ''}" data-act="dlg-lang" data-l="en">🇬🇧 English</button>
-        <button class="lvl-tab ${dlgFilter.lang === 'jp' ? 'active' : ''}" data-act="dlg-lang" data-l="jp">🇯🇵 日本語</button>
-      </div>
+      
     </div>
   </div>
   <section class="goal-card gr-hero">
@@ -732,12 +728,11 @@ function renderExamHub() {
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
   <div class="row-between">
     <div>
-      <h1>🎓 ${trPick('Пробные экзамены и тест уровня JP', 'Сынақ емтихандары және JP деңгей тесті')}</h1>
-      <div class="muted">${trPick('Проверьте готовность к JLPT (N5–N2) и английскому (A1–C1) с таймером и разбором ошибок', 'Таймермен және қателерді талдаумен JLPT (N5–N2) мен ағылшын (A1–B2) дайындығын тексеріңіз')}</div>
+      <h1>${glass.jp()?"Экзамены JLPT":"Экзамены по английскому"}</h1><div class="muted">20 вопросов · 15 минут</div>
     </div>
   </div>
 
-  <div class="panel" style="margin:16px 0">
+  ${glass.jp()?`<div class="panel" style="margin:16px 0">
     <div class="row-between">
       <div>
         <div class="lib-pill">🇯🇵 Входной тест · 16 вопросов · 10 мин</div>
@@ -758,7 +753,7 @@ function renderExamHub() {
       </button>`).join('')}
   </div>
 
-  <div class="sec-head"><h2>🇬🇧 Пробные экзамены English CEFR (20 вопросов · 15 мин)</h2></div>
+  `:`<div class="sec-head"><h2>🇬🇧 Пробные экзамены English CEFR (20 вопросов · 15 мин)</h2></div>
   <div class="hub-grid">
     ${['A1', 'A2', 'B1', 'B2','C1'].map(lvl => `
       <button class="hub-tile t-teal" data-act="exam-start" data-kind="en" data-lvl="${lvl}" style="text-align:left">
@@ -766,7 +761,7 @@ function renderExamHub() {
         <b>English ${lvl} Mock</b>
         <span>Oxford 5000 + Грамматика</span>
       </button>`).join('')}
-  </div>`;
+  </div>`}`;
   enhanceButtons(app);
 }
 

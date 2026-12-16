@@ -209,23 +209,20 @@ function renderVocabCheck() {
     app.innerHTML = `
     <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
     ${typeof pageHead === 'function'
-      ? pageHead('🎯 Проверка словарного запаса', 'Проходите ВСЕ слова выбранного уровня или всего курса подряд (A1 → C1 для английского, N5 → N2 для японского). Нажимайте «Знаю» или «Не знаю» — прогресс сохраняется после каждого слова.')
+      ? pageHead('🎯 Проверка словарного запаса', 'Отмечайте знакомые слова. Прогресс сохраняется после каждого ответа.')
       : '<h1>🎯 Проверка словарного запаса</h1>'}
 
     <div class="panel">
       <div class="row-between" style="margin-bottom:18px">
         <div>
-          <h3 style="margin:0">1. Выберите язык</h3>
+          <h3 style="margin:0">${glass.jp()?'日本語 · JLPT':'English · Oxford'}</h3>
           <div class="muted">Всего слов в базе: <b>${allWords.length.toLocaleString('ru-RU')}</b></div>
         </div>
-        <div class="lvl-switch">
-          <button class="lvl-tab ${vcCfg.lang === 'en' ? 'active' : ''}" data-act="vc-lang" data-l="en">🇬🇧 Английский (A1–C1)</button>
-          <button class="lvl-tab ${vcCfg.lang === 'jp' ? 'active' : ''}" data-act="vc-lang" data-l="jp">🇯🇵 Японский (N5–N2)</button>
-        </div>
+        
       </div>
 
       <div style="margin-bottom:18px">
-        <div class="muted" style="font-weight:700;margin-bottom:8px">2. Выберите уровень — показываются ВСЕ слова уровня целиком</div>
+        <div class="muted" style="font-weight:700;margin-bottom:8px">Выберите уровень</div>
         <div class="lvl-switch">
           <button class="lvl-tab ${vcCfg.level === 'all' ? 'active' : ''}" data-act="vc-level" data-lv="all">Все ${levels[0]} → ${levels[levels.length - 1]} (${allWords.length.toLocaleString('ru-RU')})</button>
           ${levels.map(lv => {

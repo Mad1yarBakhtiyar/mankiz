@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
-  <meta name="theme-color" content="#6848e8">
+  <meta name="theme-color" content="#f0eff8">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>MankiZ — English &amp; Japanese</title>
@@ -16,78 +16,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=27">
-  <link rel="stylesheet" href="studio.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
+  <link rel="stylesheet" href="studio.css?v=28">
+  <link rel="stylesheet" href="glass.css?v=28">
 </head>
 <body>
   <a class="skip-link" href="#app">Перейти к содержанию</a>
 
-  <div class="shell">
-    <aside class="sidebar" aria-label="Основная навигация">
-      <div class="side-brand-row">
-        <a href="#/" class="logo side-logo" aria-label="MankiZ — Главная">
-          <span class="logo-badge" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <path d="M5.5 24V8h4.2l6.3 9.8L22.3 8h4.2v16h-3.8V14.2L17.4 22h-2.8l-5.3-7.8V24H5.5Z" fill="currentColor"/>
-              <rect x="23" y="5" width="4" height="4" rx="1.2" fill="#ffc290"/>
-            </svg>
-          </span>
-          <span class="logo-copy">
-            <span class="logo-text">Manki<b>Z</b></span>
-            <small class="logo-sub">EN · JP Workspace</small>
-          </span>
-        </a>
-      </div>
-
-      <button type="button" class="cmd-trigger" data-act="open-cmd" aria-label="Быстрый поиск слов и разделов">
-        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.6-3.6"/>
-        </svg>
-        <span class="cmd-trigger-txt" id="cmd-trigger-label">Поиск слов и разделов…</span>
-        <kbd>Ctrl K</kbd>
-      </button>
-
-      <nav class="side-nav" id="side-nav" aria-label="Разделы"></nav>
-
-      <div class="side-foot">
-        <a class="side-streak" id="side-streak" href="#/profile"></a>
-        <div class="side-tools">
-          <button type="button" class="lang-btn" data-act="cycle-lang" title="Язык интерфейса" aria-label="Язык интерфейса">RU</button>
-          <button type="button" class="theme-btn" data-act="toggle-theme" title="Переключить тему" aria-label="Переключить тему"></button>
-        </div>
-      </div>
-    </aside>
-
-    <div class="shell-main">
-      <header class="topbar">
-        <div class="topbar-inner">
-          <a href="#/" class="logo" aria-label="MankiZ — Главная">
-            <span class="logo-badge" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <path d="M5.5 24V8h4.2l6.3 9.8L22.3 8h4.2v16h-3.8V14.2L17.4 22h-2.8l-5.3-7.8V24H5.5Z" fill="currentColor"/>
-                <rect x="23" y="5" width="4" height="4" rx="1.2" fill="#ffc290"/>
-              </svg>
-            </span>
-            <span class="logo-copy">
-              <span class="logo-text">Manki<b>Z</b></span>
-            </span>
-          </a>
-          <div class="topbar-right">
-            <button type="button" class="top-search-btn" data-act="open-cmd" title="Поиск" aria-label="Поиск">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.6-3.6"/>
-              </svg>
-            </button>
-            <a class="top-streak" id="top-streak" href="#/profile" aria-label="Серия дней"></a>
-            <button type="button" class="lang-btn" data-act="cycle-lang" title="Язык интерфейса" aria-label="Язык интерфейса">RU</button>
-            <button type="button" class="theme-btn" data-act="toggle-theme" title="Переключить тему" aria-label="Переключить тему"></button>
-          </div>
-        </div>
-      </header>
-      <main id="app" tabindex="-1"></main>
-    </div>
-  </div>
-
+  <header class="glassbar frost" id="glass-nav"></header>
+  <main id="app" tabindex="-1"></main>
   <nav class="mobile-nav" id="mobile-nav" aria-label="Мобильная навигация"></nav>
 
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-box" id="modal-box"></div></div>
@@ -95,37 +32,39 @@
   <input type="file" id="file-input" accept=".json,application/json" hidden>
   <input type="file" id="csv-input" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
 
-  <script src="i18n.js?v=27"></script>
-  <script src="kana.js?v=27"></script>
-  <script src="data-oxford.js?v=27"></script>
-  <script src="data-oxford-5000.js?v=27"></script>
-  <script src="data-jlpt-n5.js?v=27"></script>
-  <script src="data-grammar-n5.js?v=27"></script>
-  <script src="data-grammar-en.js?v=27"></script>
-  <script src="data-songs.js?v=27"></script>
-  <script src="data-reading.js?v=27"></script>
-  <script src="data-kanji-n5.js?v=27"></script>
-  <script src="data-jp-reading.js?v=27"></script>
-  <script src="data-kanji-comp.js?v=27"></script>
-  <script src="data-dialogues.js?v=27"></script>
-  <script src="data-en-verbs.js?v=27"></script>
-  <script src="data-genki1.js?v=27"></script>
-  <script src="games.js?v=27"></script>
-  <script src="grammar.js?v=27"></script>
-  <script src="songs.js?v=27"></script>
-  <script src="reading.js?v=27"></script>
-  <script src="extra.js?v=27"></script>
-  <script src="kanji-build.js?v=27"></script>
-  <script src="trainers.js?v=27"></script>
-  <script src="genki.js?v=27"></script>
-  <script src="vocab-check.js?v=27"></script>
-  <script src="shell.js?v=27"></script>
-  <script src="story-data.js?v=27"></script>
-  <script src="story.js?v=27"></script>
-  <script src="post.js?v=27"></script>
-  <script src="advanced.js?v=27"></script>
-  <script src="moki.js?v=27"></script>
-  <script src="app.js?v=27"></script>
+  <script src="i18n.js?v=28"></script>
+  <script src="kana.js?v=28"></script>
+  <script src="data-oxford.js?v=28"></script>
+  <script src="data-oxford-5000.js?v=28"></script>
+  <script src="data-jlpt-n5.js?v=28"></script>
+  <script src="data-grammar-n5.js?v=28"></script>
+  <script src="data-grammar-en.js?v=28"></script>
+  <script src="data-songs.js?v=28"></script>
+  <script src="data-reading.js?v=28"></script>
+  <script src="data-kanji-n5.js?v=28"></script>
+  <script src="data-jp-reading.js?v=28"></script>
+  <script src="data-kanji-comp.js?v=28"></script>
+  <script src="data-dialogues.js?v=28"></script>
+  <script src="data-en-verbs.js?v=28"></script>
+  <script src="data-genki1.js?v=28"></script>
+  <script src="games.js?v=28"></script>
+  <script src="grammar.js?v=28"></script>
+  <script src="songs.js?v=28"></script>
+  <script src="reading.js?v=28"></script>
+  <script src="extra.js?v=28"></script>
+  <script src="kanji-build.js?v=28"></script>
+  <script src="trainers.js?v=28"></script>
+  <script src="genki.js?v=28"></script>
+  <script src="vocab-check.js?v=28"></script>
+  <script src="shell.js?v=28"></script>
+  <script src="story-data.js?v=28"></script>
+  <script src="story.js?v=28"></script>
+  <script src="post.js?v=28"></script>
+  <script src="advanced.js?v=28"></script>
+  <script src="moki.js?v=28"></script>
+  <script src="glass.js?v=28"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>
+
 

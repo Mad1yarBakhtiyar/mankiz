@@ -110,7 +110,7 @@ const getDeck = id => db.decks.find(d => d.id === id);
 const deckCards = id => db.cards.filter(c => c.deckId === id);
 const dayLog = () => (db.history[dateKey()] ||= { reviews: 0, correct: 0, newSeen: {} });
 const newSeenToday = deckId => db.history[dateKey()]?.newSeen?.[deckId] || 0;
-const hardCards = () => db.cards.filter(c => c.state !== 'known' && (c.lapses > 0 || c.state === 'relearning' || (c.reps > 1 && c.ease < 2.2)));
+const hardCards = () => glass.decks().flatMap(d=>deckCards(d.id)).filter(c => c.state !== 'known' && (c.lapses > 0 || c.state === 'relearning' || (c.reps > 1 && c.ease < 2.2)));
 const jaRomaji = (reading, front, lang) => {
   if (lang !== 'ja-JP' || db.settings?.showRomaji === false || typeof kanaToRomaji !== 'function') return '';
   const src = String(reading || front || '').split('/')[0].trim();
@@ -261,7 +261,7 @@ function applyTheme(theme) {
   const th = theme === 'light' ? 'light' : 'dark';
   if (document.documentElement?.dataset) document.documentElement.dataset.theme = th;
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', th === 'light' ? '#f7f7fc' : '#141420');
+  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   document.querySelectorAll('.theme-btn').forEach(btn => {
     btn.innerHTML = typeof icon === 'function' ? icon(th === 'light' ? 'moon' : 'sun') : (th === 'light' ? '🌙' : '☀️');
     btn.title = th === 'light' ? 'Включить тёмную тему' : 'Включить светлую тему';
@@ -557,7 +557,7 @@ function deckForm(d) {
   <form id="deck-form">
     <label>Название<input name="name" required value="${esc(d.name || '')}" placeholder="Например: English — путешествия"></label>
     <label>Язык слов (для озвучки)
-      <select name="lang">${LANGS.map(([v, n]) => `<option value="${v}" ${v === (d.lang || 'en-US') ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select name="lang">${LANGS.map(([v, n]) => `<option value="${v}" ${v === (d.lang || (glass.jp()?'ja-JP':'en-US')) ? 'selected' : ''}>${n}</option>`).join('')}</select>
     </label>
     <label>Направление карточек
       <select name="direction">${DIRS.map(([v, n]) => `<option value="${v}" ${v === (d.direction || 'forward') ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -836,8 +836,7 @@ function shuffleArr(arr) {
 
 function getQuizletPool(deckId) {
   if (deckId === 'all') {
-    const nonK = db.cards.filter(c => c.state !== 'known');
-    return nonK.length ? nonK : [...db.cards];
+    const pool=glass.decks().flatMap(d=>deckCards(d.id));const nonK=pool.filter(c=>c.state!=='known');return nonK.length?nonK:pool;
   }
   if (deckId === 'hard') return hardCards();
   const all = deckCards(deckId);
@@ -846,7 +845,7 @@ function getQuizletPool(deckId) {
 }
 
 function deckUnmarkAllKnown(deckId) {
-  const cs = deckId === 'all' ? db.cards : deckCards(deckId);
+  const cs = deckId === 'all' ? glass.decks().flatMap(d=>deckCards(d.id)) : deckCards(deckId);
   let n = 0;
   cs.forEach(c => {
     if (c.state === 'known') {
@@ -1072,7 +1071,7 @@ function studyDeckInfo(deckId) {
 
 function studyCounts(deckId) {
   if (deckId === 'all') {
-    return db.decks.reduce((acc, d) => {
+    return glass.decks().reduce((acc, d) => {
       const c = deckCounts(d.id);
       acc.new += c.new; acc.learn += c.learn; acc.review += c.review;
       return acc;
@@ -1089,7 +1088,7 @@ function pickNext() {
   const prevId = session.card?.id || null;
   const shuf = Boolean(session.shuffled);
   if (session.deckId === 'all') {
-    const pools = db.decks.map(d => nextCard(d.id, shuf, prevId)).filter(Boolean);
+    const pools = glass.decks().map(d => nextCard(d.id, shuf, prevId)).filter(Boolean);
     session.card = pools.length ? (shuf ? pools[Math.floor(Math.random() * pools.length)] : pools[0]) : null;
   } else if (session.deckId === 'hard') {
     session.hardDone ||= new Set();
@@ -1690,6 +1689,7 @@ document.addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (currentRoute==='choose')return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     if (modalOpen()) closeModal();
@@ -2074,7 +2074,7 @@ function mountLibraryTopic(course, levelId, topicId) {
 let knownLangFilter = 'all';
 
 function viewKnown() {
-  const all = knownList();
+  const all = knownList().filter(x=>(x.lang==='ja-JP')===glass.jp());
   const langs = [...new Set(all.map(x => x.lang))];
   if (knownLangFilter !== 'all' && !langs.includes(knownLangFilter)) knownLangFilter = 'all';
   return `
@@ -2106,7 +2106,7 @@ function viewKnown() {
 }
 
 function renderKnownList() {
-  const all = knownList();
+  const all = knownList().filter(x=>(x.lang==='ja-JP')===glass.jp());
   const sub = $('#known-subtitle');
   if (sub) sub.textContent = `Всего отмечено: ${all.length} · они не попадаются в карточках и играх`;
   const box = $('#known-list');
@@ -2242,10 +2242,10 @@ function render() {
   cleanupSwipe();
   stopSpeechRec();
   if (typeof applyStaticI18n === 'function') applyStaticI18n();
-  if (typeof renderNav === 'function') renderNav(navKeyFor(name));
+  if(glass.prepare(name)){currentRoute='choose';return}
   const app = $('#app');
 
-  if (['trail','studio','locker','journey','lab','practice','coach','world','duel','notebook'].includes(name)) {currentRoute=name; moki.render(name,p1,p2)} else if (name === 'story') { currentRoute='story'; radio.show(p1,p2); } else if (name === 'decks' && typeof viewDecks === 'function') {
+  if(name==='practice'){currentRoute='practice';app.innerHTML=glass.directory('practice')}else if (['trail','studio','locker','journey','lab','practice','coach','world','duel','notebook'].includes(name)) {currentRoute=name; moki.render(name,p1,p2)} else if (name === 'story') { currentRoute='story'; radio.show(p1,p2); } else if (name === 'decks' && typeof viewDecks === 'function') {
     currentRoute = 'decks';
     app.innerHTML = viewDecks();
   } else if (name === 'profile' && typeof renderProfile === 'function') {
@@ -2290,8 +2290,8 @@ function render() {
     else renderGenkiHub();
   } else if (name === 'vocab-check' && typeof renderVocabCheck === 'function') {
     currentRoute = 'vocab-check';
-    if (p1 === 'en' || p1 === 'jp') {
-      if (typeof vcCfg !== 'undefined') { vcCfg.lang = p1; vcCfg.level = 'all'; }
+    if (p1 === 'en' || p1 === 'jp' || !p1) {
+      if (typeof vcCfg !== 'undefined') { vcCfg.lang = moki.lang(); vcCfg.level = 'all'; }
       if (typeof vcRun !== 'undefined') vcRun = null;
     }
     renderVocabCheck();
@@ -2333,13 +2333,14 @@ function render() {
     currentRoute = 'triage';
     startTriage(p1, p2, p3);
   } else if (name === 'known') {
+    knownLangFilter=glass.jp()?'ja-JP':'en-US';
     currentRoute = 'known';
     app.innerHTML = viewKnown(); mountKnown();
   } else if (name === 'library') {
     currentRoute = 'library';
     const course = p1 ? findCourse(p1) : null;
     if (!course) {
-      app.innerHTML = typeof viewLearnHub === 'function' ? viewLearnHub() : viewLibraryRoot();
+      app.innerHTML = glass.directory('library');
       mountLibraryRoot();
     } else if (p2 && p3) {
       app.innerHTML = viewLibraryTopic(course, p2, p3); mountLibraryTopic(course, p2, p3);
@@ -2375,7 +2376,7 @@ function render() {
     app.innerHTML = viewSettings(); mountSettings();
   } else {
     currentRoute = 'home';
-    app.innerHTML = viewHome();
+    app.innerHTML = glass.home();
   }
   enhanceButtons(app);
   bookmarks();
@@ -2395,5 +2396,6 @@ render();
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
 
 
