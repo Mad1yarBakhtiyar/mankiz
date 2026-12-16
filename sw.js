@@ -1,37 +1,38 @@
-const CACHE = 'mankiz-v26';
+const CACHE = 'mankiz-v27';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=26',
+  './style.css?v=27',
   './manifest.json',
-  './icon.svg', './sunrise.svg', './studio.css?v=26',
-  './i18n.js?v=26',
-  './kana.js?v=26',
-  './data-oxford.js?v=26',
-  './data-oxford-5000.js?v=26',
-  './data-jlpt-n5.js?v=26',
-  './data-grammar-n5.js?v=26',
-  './data-grammar-en.js?v=26',
-  './data-songs.js?v=26',
-  './data-reading.js?v=26',
-  './data-kanji-n5.js?v=26',
-  './data-jp-reading.js?v=26',
-  './data-kanji-comp.js?v=26',
-  './data-dialogues.js?v=26',
-  './data-en-verbs.js?v=26',
-  './data-genki1.js?v=26',
-  './games.js?v=26',
-  './grammar.js?v=26',
-  './songs.js?v=26',
-  './reading.js?v=26',
-  './extra.js?v=26',
-  './kanji-build.js?v=26',
-  './trainers.js?v=26',
-  './genki.js?v=26',
-  './vocab-check.js?v=26',
-  './shell.js?v=26',
-  './story-data.js?v=26', './story.js?v=26',
-  './app.js?v=26',
+  './icon.svg', './sunrise.svg', './studio.css?v=27',
+  './i18n.js?v=27',
+  './kana.js?v=27',
+  './data-oxford.js?v=27',
+  './data-oxford-5000.js?v=27',
+  './data-jlpt-n5.js?v=27',
+  './data-grammar-n5.js?v=27',
+  './data-grammar-en.js?v=27',
+  './data-songs.js?v=27',
+  './data-reading.js?v=27',
+  './data-kanji-n5.js?v=27',
+  './data-jp-reading.js?v=27',
+  './data-kanji-comp.js?v=27',
+  './data-dialogues.js?v=27',
+  './data-en-verbs.js?v=27',
+  './data-genki1.js?v=27',
+  './games.js?v=27',
+  './grammar.js?v=27',
+  './songs.js?v=27',
+  './reading.js?v=27',
+  './extra.js?v=27',
+  './kanji-build.js?v=27',
+  './trainers.js?v=27',
+  './genki.js?v=27',
+  './vocab-check.js?v=27',
+  './shell.js?v=27',
+  './story-data.js?v=27', './story.js?v=27',
+  './moki.svg','./post.js?v=27','./advanced.js?v=27','./moki.js?v=27',
+  './app.js?v=27',
 ];
 
 self.addEventListener('install', e => {
@@ -40,7 +41,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('mankiz-v') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

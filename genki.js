@@ -450,7 +450,7 @@ const genkiActions = {
     const id = Number(el.dataset.id);
     const m = genkiDoneMap();
     if (m[id]) delete m[id];
-    else { m[id] = true; if (typeof addXp === 'function') addXp(35); }
+    else { m[id] = true; if (typeof addXp === 'function') onceXP("genki:"+id,35); markPractice(); }
     save();
     if (typeof playSfx === 'function') playSfx(m[id] ? 'know' : 'flip');
     renderGenkiLesson(id);

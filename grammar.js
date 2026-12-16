@@ -1,5 +1,5 @@
 'use strict';
-/* ================== Грамматика (English A1–B2 + JLPT N5) и Тренажёры ================== */
+/* ================== Грамматика (English A1–C2 + JLPT N5) и Тренажёры ================== */
 let grState = { en: { filter: 'all', q: '', onlyTodo: false }, jp: { level: 'all', filter: 'all', q: '', onlyTodo: false } };
 let grLessonQuiz = { course: null, id: null, picked: null };
 let grTrain = null;
@@ -26,7 +26,7 @@ function toggleGrammarDone(course, id, forceVal) {
   if (typeof course === 'number') { forceVal = id; id = course; course = 'jp'; }
   const m = grammarDoneMap(course);
   const next = forceVal !== undefined ? Boolean(forceVal) : !m[id];
-  if (next) m[id] = true;
+  if(next){if(!m[id])markPractice();m[id]=true;}
   else delete m[id];
   save();
   if (typeof playSfx === 'function') playSfx(next ? 'know' : 'flip');
@@ -110,8 +110,8 @@ function renderGrammarHub() {
       <h2>${esc(t('gr_jp_title'))}</h2>
       <p class="muted">${esc(t('gr_jp_sub', { n: jpTot }))}</p>
       <div class="lvl-chips">
-        <span class="lvl-chip">JLPT N5</span>
-        <span class="lvl-chip">80 тем</span>
+        <span class="lvl-chip">JLPT N5–N1</span>
+        <span class="lvl-chip">150 тем</span>
       </div>
       <div class="progress" style="margin-top:12px"><div style="width:${jpPct}%"></div></div>
     </a>
@@ -157,8 +157,8 @@ function renderGrammarList(course = 'jp') {
   <div class="gr-filters">
     ${!isEn ? `
     <div class="gr-cats" style="margin-bottom:4px">
-      <button class="lvl-tab ${(st.level || 'all') === 'all' ? 'active' : ''}" data-act="gr-jplvl" data-lvl="all">Все N5–N3 (${total})</button>
-      ${['N5', 'N4', 'N3'].map(lv => {
+      <button class="lvl-tab ${(st.level || 'all') === 'all' ? 'active' : ''}" data-act="gr-jplvl" data-lvl="all">Все N5–N1 (${total})</button>
+      ${['N5', 'N4', 'N3', 'N2', 'N1'].map(lv => {
         const cnt = data.lessons.filter(l => (l.level || 'N5') === lv).length;
         return `<button class="lvl-tab ${st.level === lv ? 'active' : ''}" data-act="gr-jplvl" data-lvl="${lv}">${lv} (${cnt})</button>`;
       }).join('')}
@@ -707,3 +707,4 @@ function grammarKey(e) {
     else if (e.key === 'Backspace') { e.preventDefault(); grTrainSbErase(); }
   }
 }
+

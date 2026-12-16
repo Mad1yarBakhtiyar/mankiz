@@ -90,7 +90,22 @@ function load() {
 }
 
 let db = load();
-const save = () => localStorage.setItem(STORE, JSON.stringify(db));
+function save(){
+ try{localStorage.setItem(STORE,JSON.stringify(db));companion.queue();return true}
+ catch{toast('Не удалось сохранить прогресс. Экспортируйте данные в настройках.');return false}
+}
+function portable(source=db){
+ const settings={...source.settings};delete settings.syncKey;delete settings.syncId;delete settings.syncUrl;
+ return {...source,settings};
+}
+function onceXP(key,amount){
+ db.awarded ||= {};
+ if(db.awarded[key])return;
+ db.awarded[key]=true; addXp(amount);
+}
+function activity(h){return (h?.reviews||0)+(h?.games||0)+(h?.practice||0)}
+function markPractice(n=1){const h=dayLog();h.practice=(h.practice||0)+n;save()}
+
 const getDeck = id => db.decks.find(d => d.id === id);
 const deckCards = id => db.cards.filter(c => c.deckId === id);
 const dayLog = () => (db.history[dateKey()] ||= { reviews: 0, correct: 0, newSeen: {} });
@@ -210,7 +225,7 @@ function nextCard(deckId, shuffled = false, excludeId = null) {
 
 function streak() {
   let n = 0; const d = new Date();
-  const active = x => { const h = db.history[dateKey(x)]; return (h?.reviews || 0) + (h?.games || 0) > 0; };
+  const active = x => { const h = db.history[dateKey(x)]; return activity(h)>0 || h?.xp>0 || h?.freeze; };
   if (!active(d)) d.setDate(d.getDate() - 1);
   while (active(d)) { n++; d.setDate(d.getDate() - 1); }
   return n;
@@ -237,7 +252,7 @@ function speak(text, lang, rate = 0.9) {
   if (!('speechSynthesis' in window)) return toast('Озвучка не поддерживается браузером');
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang || 'en-US'; u.rate = rate;
+  u.lang = lang?.startsWith('en') ? db.settings.accent||lang : lang || 'en-US'; u.rate = rate;
   speechSynthesis.speak(u);
 }
 
@@ -332,7 +347,7 @@ function chart() {
   for (let i = 13; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const h = db.history[dateKey(d)];
-    days.push({ k: dateKey(d), label: d.getDate(), v: (h?.reviews || 0) + (h?.games || 0) });
+    days.push({ k: dateKey(d), label: d.getDate(), v: activity(h) });
   }
   const max = Math.max(1, ...days.map(x => x.v));
   return `<div class="chart panel">${days.map(x => `
@@ -1206,7 +1221,7 @@ function answer(r) {
   const card = session.card;
   if (!card || !session.revealed) return;
   const log = dayLog();
-  session.undo = { card: { ...card }, log: JSON.stringify(log), done: session.done };
+  session.undo = { card: { ...card }, log: JSON.stringify(log), done: session.done, xp:db.xp||0 };
   if (card.state === 'new') log.newSeen[card.deckId] = (log.newSeen[card.deckId] || 0) + 1;
   log.reviews++;
   if (r > 1) { log.correct++; if (typeof playSfx === 'function') playSfx('ok'); if (typeof addXp === 'function') addXp(5); }
@@ -1238,6 +1253,7 @@ function undo() {
   if (i >= 0) db.cards[i] = u.card;
   if (session.hardDone) session.hardDone.delete(u.card.id);
   db.history[dateKey()] = JSON.parse(u.log);
+  if(u.xp!==undefined) db.xp=u.xp;
   session.done = u.done; session.card = u.card; session.revealed = false; session.undo = null;
   save(); renderStudy(); toast('Отменено');
 }
@@ -1261,9 +1277,13 @@ function decodeBackup(str) {
 
 function applyImportedData(data) {
   if (!data || !Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error('bad');
-  data.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  if(!data.decks.every(d=>d?.id && typeof d.name==='string')|| !data.cards.every(c=>c?.id && typeof c.front==='string' && typeof c.back==='string'))throw Error('format');
+  const {syncUrl,syncId,syncKey}=db.settings;
+  if(data.moki && (!Array.isArray(data.moki.owned)||!Array.isArray(data.moki.stamps)||!data.moki.routes||!data.moki.skills))throw Error('format');
+  localStorage.setItem(STORE+'-backup',JSON.stringify(portable()));
+  data.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}),syncUrl,syncId,syncKey };
   data.history ||= {}; data.known ||= {};
-  db = data; save();
+  const prev=db; db = data; if(!save()){db=prev;throw Error("storage")} applyTheme(db.settings.theme);
 }
 
 async function cloudPush() {
@@ -1271,7 +1291,7 @@ async function cloudPush() {
   if (!syncUrl || !syncKey || !syncId) return toast('Заполните URL, ключ и код синхронизации');
   try {
     const cleanUrl = syncUrl.replace(/\/+$/, '');
-    const payload = { ...db, settings: { ...db.settings, syncKey: '' } };
+    const payload = portable();
     const res = await fetch(`${cleanUrl}/rest/v1/mankiz_sync?on_conflict=id`, {
       method: 'POST',
       headers: {
@@ -1313,6 +1333,7 @@ function viewSettings() {
   return `
   <h1>${esc(t('settings_title'))}</h1>
   <div class="settings">
+    ${moki.settings()}${companion.html()}
     <section class="panel">
       <h3>🌐 ${esc(t('ui_lang_label'))}</h3>
       <p class="muted">${esc(t('ui_lang_desc'))}</p>
@@ -1347,7 +1368,7 @@ function viewSettings() {
         <label>Новых слов в день (на колоду)
           <input type="number" id="new-per-day" min="1" max="500" value="${st.newPerDay}">
         </label>
-        <label>Дневная цель (ответов в день)
+        <label>Дневная цель (учебных действий)
           <input type="number" id="daily-goal" min="5" max="1000" value="${st.dailyGoal || 25}">
         </label>
       </div>
@@ -1388,7 +1409,7 @@ function viewSettings() {
   </div>`;
 }
 
-function mountSettings() {
+function mountSettings() {moki.mountSettings();companion.mount();
   $('#new-per-day').onchange = e => {
     const v = Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 20));
     db.settings.newPerDay = v; e.target.value = v; save(); toast('Сохранено');
@@ -1419,7 +1440,7 @@ $('#file-input').onchange = e => {
       if (!Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error();
       if (!confirm(`Заменить текущие данные? В файле: колод ${data.decks.length}, слов ${data.cards.length}.`)) return;
       data.settings ||= { newPerDay: 20 }; data.history ||= {}; data.known ||= {};
-      db = data; save(); toast('Данные загружены'); location.hash = '#/';
+      applyImportedData(data); toast('Данные загружены'); location.hash = '#/';
       render();
     } catch { toast('Неверный файл'); }
   };
@@ -1614,7 +1635,7 @@ const actions = {
   'triage-know': () => triageDecide(true),
   'triage-finish': () => triageFinish(),
   'copy-code': () => {
-    const code = encodeBackup(db);
+    const code = encodeBackup(portable());
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(code).then(() => toast('Код скопирован в буфер!'), () => openModal(`<h2>Код переноса</h2><textarea readonly>${code}</textarea><div class="modal-actions"><button class="btn primary" data-act="close">Закрыть</button></div>`));
     } else {
@@ -1642,7 +1663,7 @@ const actions = {
   'sync-push': cloudPush,
   'sync-pull': cloudPull,
   'export': () => {
-    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(portable(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `mankiz-${dateKey()}.json`;
@@ -1654,7 +1675,7 @@ const actions = {
   'set-ui-lang': el => { if (typeof setUiLang === 'function') setUiLang(el.dataset.lang); },
   'reset-all': () => {
     if (!confirm('Точно удалить ВСЕ колоды, слова и статистику?')) return;
-    localStorage.removeItem(STORE); db = seed(); save(); toast('Данные сброшены'); location.hash = '#/';
+    localStorage.removeItem(STORE); localStorage.removeItem(STORE+"-backup"); db = seed(); save(); toast('Данные сброшены'); location.hash = '#/';
   },
 };
 
@@ -1727,7 +1748,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-/* ================== Библиотека курсов (Oxford 3000 + JLPT N5) ================== */
+/* ================== Библиотека курсов (Oxford 5000 + JLPT N5) ================== */
 function getCourses() {
   return [window.MANKIZ_OXFORD, window.MANKIZ_JLPT_N5].filter(Boolean);
 }
@@ -1747,7 +1768,7 @@ function catalogBanner() {
       <p class="muted">${esc(t('lib_banner_desc'))}</p>
     </div>
     <div class="btns">
-      <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 3000</a>
+      <a class="btn primary" href="#/library/oxford-3000">🇬🇧 Oxford 5000</a>
       <a class="btn" href="#/library/jlpt-n5">🇯🇵 JLPT N5</a>
       <a class="btn" href="#/reading">${esc(t('read_btn'))}</a>
       <a class="btn" href="#/songs">${esc(t('songs_btn'))}</a>
@@ -1817,7 +1838,7 @@ function viewLibraryRoot() {
 
   <a class="kana-banner" href="#/reading">
     <div>
-      <div class="lib-pill">📖 A1–B2 · 80 историй</div>
+      <div class="lib-pill">📖 A1–C2 · 82 истории</div>
       <h3>${esc(t('read_title'))}</h3>
       <p class="muted">${esc(t('read_sub', { n: 80 }))}</p>
     </div>
@@ -1835,7 +1856,7 @@ function viewLibraryRoot() {
 
   <a class="kana-banner" href="#/grammar/en">
     <div>
-      <div class="lib-pill">🇬🇧 English · A1–B2 · 80 уроков</div>
+      <div class="lib-pill">🇬🇧 English · A1–C2 · 90 уроков</div>
       <h3>${esc(t('gr_en_title'))}</h3>
       <p class="muted">${esc(t('gr_en_sub', { n: 80 }))}</p>
     </div>
@@ -1844,7 +1865,7 @@ function viewLibraryRoot() {
 
   <a class="kana-banner" href="#/grammar/jp">
     <div>
-      <div class="lib-pill">🇯🇵 JLPT N5–N3 · 140 уроков</div>
+      <div class="lib-pill">🇯🇵 JLPT N5–N1 · 150 уроков</div>
       <h3>${esc(t('gr_jp_title'))}</h3>
       <p class="muted">${esc(t('gr_jp_sub', { n: 140 }))}</p>
     </div>
@@ -2213,6 +2234,8 @@ function renderTriage() {
 let currentRoute = 'home';
 
 function render() {
+  if (typeof stopExamTimer==="function") stopExamTimer();
+  window.speechSynthesis?.cancel();
   const [name, p1, p2, p3, p4] = location.hash.replace(/^#\/?/, '').split('/');
   closeModal();
   stopGame();
@@ -2222,7 +2245,7 @@ function render() {
   if (typeof renderNav === 'function') renderNav(navKeyFor(name));
   const app = $('#app');
 
-  if (name === 'story') { currentRoute='story'; radio.show(p1,p2); } else if (name === 'decks' && typeof viewDecks === 'function') {
+  if (['trail','studio','locker','journey','lab','practice','coach','world','duel','notebook'].includes(name)) {currentRoute=name; moki.render(name,p1,p2)} else if (name === 'story') { currentRoute='story'; radio.show(p1,p2); } else if (name === 'decks' && typeof viewDecks === 'function') {
     currentRoute = 'decks';
     app.innerHTML = viewDecks();
   } else if (name === 'profile' && typeof renderProfile === 'function') {
@@ -2355,6 +2378,7 @@ function render() {
     app.innerHTML = viewHome();
   }
   enhanceButtons(app);
+  bookmarks();
   window.scrollTo(0, 0);
 }
 
@@ -2371,3 +2395,5 @@ render();
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
+

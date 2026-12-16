@@ -152,7 +152,7 @@ function startGame(deckId, mode, words) {
 
   let list;
   if (words) list = shuffle(words);
-  else if (mode === 'cloze') list = shuffle(pickWords(deckId, ROUND, c => Boolean(c.example)));
+  else if (mode === 'cloze') list = shuffle(pickWords(deckId, ROUND, c => Boolean(c.example) && !/^[_＿]+$/.test(makeClozePrompt(c,d.lang==='ja-JP'))));
   else if (mode === 'sentence') list = shuffle(pickWords(deckId, ROUND, c => Boolean(c.example && c.exampleRu)));
   else if (mode === 'match' || mode === 'memory') list = shuffle(pickWords(deckId, 6));
   else if (mode === 'hangman') list = shuffle(pickWords(deckId, 8));
@@ -185,6 +185,8 @@ function record(ok, card) {
     sfx('bad');
     if (card) {
       card.lapses = (card.lapses || 0) + 1;
+      const answers=shuffle([...new Set([card.back,...shuffle(deckCards(card.deckId)).map(x=>x.back)])].slice(0,4));
+      if(answers.length>1)logMistake({kind:'game',key:'game:'+card.id,q:card.front,ru:card.back,opts:answers,ans:answers.indexOf(card.back)});
       if (!game.wrong.some(w => w.id === card.id)) game.wrong.push(card);
     }
   }
@@ -267,7 +269,7 @@ function makeClozePrompt(card, isJa) {
     else if (reStem.test(ex)) masked = ex.replace(reStem, '_____');
     else masked = '_____';
   }
-  return masked;
+  return /^[_＿]+$/.test(masked) ? (card.back||base)+" · "+masked : masked;
 }
 
 /* ---------- Подготовка вопросов ---------- */

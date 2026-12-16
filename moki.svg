@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 272">
+<title>Моки — почтальон MankiZ</title>
+<defs>
+<linearGradient id="coat" x2="0" y2="1"><stop stop-color="#ffaf43"/><stop offset="1" stop-color="#ea522f"/></linearGradient>
+<linearGradient id="bag" x2="0" y2="1"><stop stop-color="#835bfa"/><stop offset="1" stop-color="#4d31ad"/></linearGradient>
+</defs>
+<ellipse fill="#31184b" opacity=".16" cx="155" cy="249" rx="118" ry="13"/>
+<path fill="#f97432" stroke="#582839" stroke-width="5" d="M177 206Q221 215 227 146C236 88 301 123 284 185Q270 250 169 242Z"/>
+<path fill="none" stroke="#8c3430" stroke-width="17" d="M227 154q35-2 56 22m-68 10q25 9 40 36m-67-14 18 31"/>
+<path fill="#452337" d="M72 242q-1-25 27-27l32 5 4 26q-36 13-63-4m78 5 6-32q47-7 52 27-17 15-58 5"/>
+<path fill="url(#coat)" stroke="#522439" stroke-width="5" d="M82 219q-3-67 55-75 54-2 65 74-34 35-120 1"/>
+<ellipse fill="#ffe4bb" cx="141" cy="203" rx="34" ry="29"/>
+<path fill="#35213a" d="M100 174Q64 212 32 162q-8-17 9-23 15-5 23 16l19-7m111 21q45 26 18 46l-34-21"/>
+<path fill="url(#coat)" stroke="#562438" stroke-width="5" stroke-linejoin="round" d="M52 96Q24 45 47 23q11-10 59 19c23-6 49-7 71 1q54-38 66-14 12 21-12 66 32 70-85 78Q20 177 52 96Z"/>
+<path fill="#73313a" stroke="#ffe5c5" stroke-width="8" stroke-linejoin="round" d="M62 76q-16-27-8-41 11 1 34 16m103 2q29-24 39-17 3 14-10 40"/>
+<path fill="#fff1d3" d="M48 111Q86 127 86 88q14 4 26 36c20 21 41 22 61-1q10-30 24-35-3 35 36 24 5 56-88 56-97 0-97-57"/>
+<path fill="#993735" d="M76 107q15-30 42-1l-14 46zm88-1q27-30 43 1l-29 45z"/>
+<g fill="#332139"><ellipse cx="99" cy="111" rx="11" ry="15"/><ellipse cx="183" cy="111" rx="11" ry="15"/></g>
+<g fill="white"><circle cx="95" cy="105" r="4"/><circle cx="179" cy="105" r="4"/></g>
+<path d="M87 81q8-10 19-5m69 0q10-5 18 5" fill="none" stroke="#fff3d0" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="141" cy="137" rx="36" ry="25" fill="#fff5e2"/>
+<path fill="#422235" d="M130 126q10-6 22 0-10 21-22 0m-3 12q14 5 28 0-14 30-28 0"/>
+<path fill="#ff8885" d="M134 148q7-7 14 0-7 8-14 0"/>
+<path d="M70 132h10m121 0h10" stroke="#ff9888" stroke-width="9" stroke-linecap="round"/>
+<path d="M86 166q56 21 109 0l-5 16q-49 22-98 0z" fill="#663bdd"/>
+<path stroke="#713c39" stroke-width="9" d="m101 180 72 47"/>
+<rect x="150" y="196" width="65" height="41" rx="10" fill="url(#bag)" stroke="#38234e" stroke-width="4"/>
+<path d="m152 202 30 16 31-16" fill="none" stroke="#c6aeff" stroke-width="4"/>
+<circle cx="182" cy="216" r="5" fill="#ffce47"/>
+<g transform="rotate(-13 139 39)"><path fill="url(#bag)" stroke="#432053" stroke-width="4" d="M75 52Q76-5 149 8q63 12 54 50Z"/><ellipse cx="142" cy="54" rx="73" ry="11" fill="#432375"/><path fill="#ffe7a0" d="M124 20h35v22h-35z"/><path stroke="#a24c43" fill="none" stroke-width="3" d="m125 22 17 12 16-12"/></g>
+</svg>

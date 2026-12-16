@@ -73,7 +73,7 @@ function renderHeatmap() {
     const d = new Date(); d.setDate(d.getDate() - i);
     const k = dateKey(d);
     const h = db.history?.[k] || {};
-    const v = (h.reviews || 0) + (h.games || 0) + Math.round((h.xp || 0) / 10);
+    const v = (h.reviews || 0) + (h.games || 0) + (h.practice||0) + Math.round((h.xp || 0) / 10);
     const lvl = v === 0 ? 0 : v < 8 ? 1 : v < 20 ? 2 : v < 40 ? 3 : 4;
     days.push(`<span class="hm-cell l${lvl}" title="${k}: ${v}"></span>`);
   }
@@ -99,7 +99,7 @@ function renderProfile() {
   app.innerHTML = `
   ${typeof pageHead === 'function' ? pageHead('🏆 Профиль и прогресс', 'Уровень, опыт XP, ачивки и карта активности') : '<h1>🏆 Профиль</h1>'}
 
-  ${radio.tile()}
+  ${savedLinks()}${moki.stats()}${radio.tile()}
   <section class="panel prof-rank-card">
     <div class="prof-rank-top">
       <div class="prof-avatar">${rk.icon}</div>
@@ -169,7 +169,8 @@ const PLACEMENT_QS = [
 let pTest = null;
 
 function startPlacementTest() {
-  pTest = { i: 0, picked: null, scores: { A1: 0, A2: 0, B1: 0, B2: 0 }, total: 0, finished: false };
+  const questions=['A1','A2','B1','B2'].flatMap(lvl=>shuffle([...PLACEMENT_QS.filter(q=>q.lvl===lvl),...MANKIZ_GRAMMAR_EN.lessons.filter(l=>l.level===lvl).map(l=>({...l.quiz,lvl}))]).slice(0,4));
+  pTest = { questions, i: 0, picked: null, scores: { A1: 0, A2: 0, B1: 0, B2: 0 }, total: 0, finished: false };
   renderPlacementTest();
 }
 
@@ -194,8 +195,8 @@ function renderPlacementTest() {
     <a href="#/" class="back">← ${esc(t('nav_dash'))}</a>
     <div class="panel done result">
       <div class="big-emoji">🎯</div>
-      <div class="prof-lvl-pill" style="margin:0 auto 10px">Ваш уровень английского</div>
-      <div class="score-big">${level}</div>
+      <div class="prof-lvl-pill" style="margin:0 auto 10px">Ориентир по грамматике · A1–B2</div>
+      <div class="score-big">${tot<3?"Начало A1":level}</div>
       <p class="muted" style="max-width:480px;margin:8px auto 16px">${esc(desc)}</p>
       <div class="pt-breakdown">
         <span>A1: <b>${s.A1}/4</b></span>
@@ -213,14 +214,14 @@ function renderPlacementTest() {
     return;
   }
 
-  const q = PLACEMENT_QS[pTest.i];
-  const pct = (pTest.i / PLACEMENT_QS.length) * 100;
+  const q = pTest.questions[pTest.i];
+  const pct = (pTest.i / pTest.questions.length) * 100;
   const done = pTest.picked !== null;
   app.innerHTML = `
   <div class="study-top">
     <a href="#/" class="back">← ${esc(t('nav_dash'))}</a>
     <div class="game-title">🎯 Тест уровня английского</div>
-    <div class="muted">${pTest.i + 1} / ${PLACEMENT_QS.length} · ${q.lvl}</div>
+    <div class="muted">${pTest.i + 1} / ${pTest.questions.length} · ${q.lvl}</div>
   </div>
   <div class="g-progress"><div style="width:${pct}%"></div></div>
   <div class="flashcard game-card">
@@ -249,9 +250,10 @@ function mistakesList() {
 function logMistake(item) {
   if (!item || !item.key) return;
   const list = mistakesList();
-  if (!list.some(x => x.key === item.key)) {
+  const prev=list.find(x=>x.key===item.key);
+  if(prev){prev.count=(prev.count||1)+1;prev.at=Date.now();save()}else{
     list.unshift({ ...item, at: Date.now() });
-    if (list.length > 60) list.length = 60;
+    
     save();
   }
 }
@@ -295,10 +297,10 @@ function renderMistakes() {
         ${list.map((m, idx) => `
           <div class="gr-ex-item">
             <div class="row-between">
-              <span class="badge learn">${m.kind === 'kanji' ? '漢 Кандзи' : '📐 Грамматика'}</span>
+              <span class="badge learn">${({kanji:'Кандзи',game:'Игра',exam:'Экзамен',story:'Park Radio',practice:'Почта Моки'})[m.kind]||'Грамматика'}</span>
               <button class="icon-btn" data-act="mist-del" data-i="${idx}" title="Удалить">✕</button>
             </div>
-            <div class="gr-ex-jp" style="margin-top:6px">${esc(m.q)}</div>
+            <div class="gr-ex-jp" style="margin-top:6px">${esc(m.q)} · ×${m.count||1}</div>
             <div class="gr-ex-ru">${esc(exField(m, 'ru', 'kk'))}</div>
           </div>`).join('')}
       </div>
@@ -351,7 +353,7 @@ function renderMistakeSession() {
   <div class="g-progress"><div style="width:${(ms.i / ms.items.length) * 100}%"></div></div>
   <div class="flashcard game-card">
     <div class="cloze-sentence">${esc(done && m.q.includes('___') ? m.q.replace('___', m.opts[m.ans]) : m.q)}</div>
-    <div class="cloze-ru">${esc(exField(m, 'ru', 'kk'))}</div>
+    <div class="cloze-ru">${done?esc(exField(m,"ru","kk")):""}</div>
     ${done && exField(m, 'note', 'noteKk') ? `<div class="g-result ${ms.picked === m.ans ? 'correct' : 'wrong'}">${esc(exField(m, 'note', 'noteKk'))}</div>` : ''}
   </div>
   <div class="options">
@@ -582,13 +584,13 @@ function renderJpReadingList() {
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
   <div class="row-between">
     <div>
-      <h1>🇯🇵 Чтение JLPT N5–N3 (${all.length} историй)</h1>
-      <div class="muted">Японские истории по уровням N5, N4 и N3 с хираганой, ромадзи, переводом и кликом по словам</div>
+      <h1>🇯🇵 Чтение JLPT N5–N1 (${all.length} историй)</h1>
+      <div class="muted">Японские истории по уровням N5–N1 с хираганой, ромадзи, переводом и кликом по словам</div>
     </div>
     <div class="btns">
       ${typeof grLangToggleHtml === 'function' ? grLangToggleHtml() : ''}
       <div class="lvl-switch">
-        ${['all', 'N5', 'N4', 'N3'].map(lv => `<button class="lvl-tab ${jpReadLvl === lv ? 'active' : ''}" data-act="jpr-lvl" data-lvl="${lv}">${lv === 'all' ? `Все (${all.length})` : lv}</button>`).join('')}
+        ${['all', 'N5', 'N4', 'N3', 'N2', 'N1'].map(lv => `<button class="lvl-tab ${jpReadLvl === lv ? 'active' : ''}" data-act="jpr-lvl" data-lvl="${lv}">${lv === 'all' ? `Все (${all.length})` : lv}</button>`).join('')}
       </div>
     </div>
   </div>
@@ -714,8 +716,9 @@ const extraActions = {
     if (!pTest || pTest.picked !== null) return;
     const idx = Number(el.dataset.i);
     pTest.picked = idx;
-    const q = PLACEMENT_QS[pTest.i];
+    const q = pTest.questions[pTest.i];
     const ok = idx === q.ans;
+    if (!ok)logMistake({kind:'exam',key:'place:'+q.q,q:q.q,opts:q.opts,ans:q.ans,ru:q.opts[q.ans]});
     if (ok) { pTest.scores[q.lvl]++; if (typeof playSfx === 'function') playSfx('ok'); }
     else if (typeof playSfx === 'function') playSfx('bad');
     renderPlacementTest();
@@ -724,7 +727,7 @@ const extraActions = {
     if (!pTest) return;
     pTest.i++;
     pTest.picked = null;
-    if (pTest.i >= PLACEMENT_QS.length) {
+    if (pTest.i >= pTest.questions.length) {
       pTest.finished = true;
       const s = pTest.scores, tot = s.A1 + s.A2 + s.B1 + s.B2;
       let lvl = 'A1';
@@ -732,7 +735,8 @@ const extraActions = {
       else if (tot >= 10 && s.B1 >= 2) lvl = 'B1';
       else if (tot >= 6 && s.A2 >= 2) lvl = 'A2';
       db.profile ||= {}; db.profile.level = lvl;
-      addXp(40);
+      (db.examHistory ||= []).push({name:'Входной тест EN',date:dateKey(),score:Math.round(tot/16*100)});
+      if(tot>0){onceXP('placement',40);bumpDaily('exam')}else save();
       if (typeof playSfx === 'function') playSfx('win');
     }
     renderPlacementTest();
@@ -753,7 +757,7 @@ const extraActions = {
     mistSession.picked = idx;
     const m = mistSession.items[mistSession.i];
     if (idx === m.ans) {
-      mistSession.fixed++;
+      mistSession.fixed++; bumpDaily("fixed",1);
       db.mistakes = mistakesList().filter(x => x.key !== m.key);
       db.mistakesFixed = (db.mistakesFixed || 0) + 1;
       addXp(10);
@@ -773,7 +777,7 @@ const extraActions = {
   'kanji-toggle': el => {
     const id = Number(el.dataset.id);
     const m = kanjiDoneMap();
-    if (m[id]) delete m[id]; else { m[id] = true; addXp(10); }
+    if (m[id]) delete m[id]; else { m[id] = true; onceXP("kanji:"+id,10); }
     save(); closeModal(); renderKanji();
   },
   'kanji-start-quiz': () => startKanjiQuiz(),
@@ -805,7 +809,7 @@ const extraActions = {
   'jpr-done': el => {
     const id = Number(el.dataset.id);
     const m = jpReadDoneMap();
-    if (m[id]) delete m[id]; else { m[id] = true; addXp(25); }
+    if (m[id]) delete m[id]; else { m[id] = true; onceXP("jpRead:"+id,25); bumpDaily("dialogue",1); }
     save(); renderJpReadingStory(id);
   },
   'jpr-rm': () => { jpReadOpen.showRm = !jpReadOpen.showRm; renderJpReadingStory(jpReadOpen.id); },
@@ -840,3 +844,4 @@ const extraActions = {
     renderJpReadingStory(id);
   },
 };
+

@@ -167,9 +167,9 @@ function finishVocabCheck(silent = false) {
     byLvl[lv] = { known: k, unknown: u, seen, pct, totalInLvl };
   }
 
-  let estLevel = vcRun.levels[0];
+  let estLevel = 'Недостаточно данных';
   for (const lv of vcRun.levels) {
-    if (byLvl[lv].pct !== null && byLvl[lv].pct >= 55) estLevel = lv;
+    if(byLvl[lv].seen<10||byLvl[lv].pct<55)break; estLevel=lv;
   }
 
   vcRun.summary = { byLvl, estTotal, estLevel, totalCourse: allWords.length };
@@ -185,7 +185,7 @@ function finishVocabCheck(silent = false) {
       total: vcRun.known.length + vcRun.unknown.length,
       byLvl,
     };
-    if (typeof addXp === 'function') addXp(Math.min(80, Math.max(10, Math.round((vcRun.known.length + vcRun.unknown.length) / 3))));
+    if(vcRun.known.length+vcRun.unknown.length>=10)onceXP('vc:'+vcRun.lang+':'+vcRun.levels.join(),Math.min(80,Math.round((vcRun.known.length+vcRun.unknown.length)/3)));
     save();
     if (typeof playSfx === 'function') playSfx('win');
   }

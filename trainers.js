@@ -18,7 +18,7 @@ function dailyState() {
 }
 function bumpDaily(field, n = 1) {
   const d = dailyState();
-  d[field] = (d[field] || 0) + n;
+  d[field] = (d[field] || 0) + n; markPractice(n);
   save();
 }
 
@@ -260,10 +260,10 @@ let drawState = { set: 'hira', idx: 0, ghost: true, strokes: [], curStroke: null
 
 function drawPool() {
   if (drawState.set === 'hira') {
-    return (typeof HIRAGANA !== 'undefined' ? HIRAGANA.flat().filter(Boolean) : [['あ', 'a'], ['い', 'i'], ['う', 'u'], ['え', 'e'], ['お', 'o']]).map(([ch, rm]) => ({ ch, sub: rm, tr: 'Хирагана' }));
+    return HIRA_LIST.map(([ch, rm]) => ({ ch, sub: rm, tr: 'Хирагана' }));
   }
   if (drawState.set === 'kata') {
-    return (typeof KATAKANA !== 'undefined' ? KATAKANA.flat().filter(Boolean) : [['ア', 'a'], ['イ', 'i'], ['ウ', 'u']]).map(([ch, rm]) => ({ ch, sub: rm, tr: 'Катакана' }));
+    return KATA_LIST.map(([ch, rm]) => ({ ch, sub: rm, tr: 'Катакана' }));
   }
   const lvl = drawState.set; // N5, N4, N3, N2
   const items = (window.MANKIZ_KANJI_N5?.items || []).filter(x => (x.level || 'N5') === lvl);
@@ -330,7 +330,7 @@ function renderDraw(targetSet, targetChar) {
         <button class="btn small" data-act="draw-undo">↩ Отменить черту</button>
         <button class="btn small" data-act="draw-clear">🗑 Очистить</button>
         <button class="btn small ${drawState.ghost ? 'primary' : ''}" data-act="draw-ghost">${drawState.ghost ? '👁 Трафарет вкл' : '🙈 По памяти'}</button>
-        <button class="btn primary small" data-act="draw-done">✓ Готово → Дальше (+5 XP)</button>
+        <button class="btn primary small" data-act="draw-done">✓ Готово → Дальше</button>
       </div>
     </div>
 
@@ -595,7 +595,7 @@ function buildJpExamQuestions(level, count = 20) {
   const gLessons = (window.MANKIZ_GRAMMAR_N5?.lessons || []).filter(l => (l.level || 'N5') === level);
 
   // Vocab questions (8)
-  for (const w of shuffle(words).slice(0, Math.min(8, count))) {
+  for (const w of shuffle(words).slice(0, count===4?2:8)) {
     const others = shuffle(words.filter(x => x[0] !== w[0])).slice(0, 3);
     const pool = shuffle([w, ...others]);
     const tr = x => trKk() && x[7] ? x[7] : x[4];
@@ -608,7 +608,7 @@ function buildJpExamQuestions(level, count = 20) {
     });
   }
   // Kanji questions (6)
-  for (const k of shuffle(kanjis).slice(0, Math.min(6, count - qs.length))) {
+  for (const k of shuffle(kanjis).slice(0, count===4?1:6)) {
     const others = shuffle(kanjis.filter(x => x.id !== k.id)).slice(0, 3);
     const pool = shuffle([k, ...others]);
     qs.push({
@@ -620,11 +620,11 @@ function buildJpExamQuestions(level, count = 20) {
     });
   }
   // Grammar questions (6)
-  const gPool = gLessons.length ? gLessons : (window.MANKIZ_GRAMMAR_N5?.lessons || []);
+  const gPool = gLessons;
   for (const l of shuffle(gPool)) {
     if (qs.length >= count) break;
-    if (l.quiz && l.quiz.length) {
-      const qz = l.quiz[0];
+    if (l.quiz?.opts?.length) {
+      const qz = l.quiz;
       qs.push({ tag: 'Грамматика ' + (l.level || level), q: qz.q, opts: qz.opts, ans: qz.ans, level });
     }
   }
@@ -635,15 +635,15 @@ function buildEnExamQuestions(level, count = 20) {
   const qs = [];
   const words = (window.MANKIZ_OXFORD?.words || []).filter(w => w[2] === level);
   const gLessons = (window.MANKIZ_GRAMMAR_EN?.lessons || []).filter(l => l.level === level);
-  for (const w of shuffle(words).slice(0, 10)) {
+  for (const w of shuffle(words).slice(0, Math.max(10,count-gLessons.length))) {
     const others = shuffle(words.filter(x => x[0] !== w[0])).slice(0, 3);
     const pool = shuffle([w, ...others]);
     qs.push({ tag: 'Oxford ' + level, q: `Переведите слово «${w[0]}» (${w[1]}):`, opts: pool.map(x => x[4]), ans: pool.indexOf(w), level });
   }
   for (const l of shuffle(gLessons)) {
     if (qs.length >= count) break;
-    if (l.quiz && l.quiz.length) {
-      const qz = l.quiz[0];
+    if (l.quiz?.opts?.length) {
+      const qz = l.quiz;
       qs.push({ tag: 'Grammar ' + level, q: qz.q, opts: qz.opts, ans: qz.ans, level });
     }
   }
@@ -701,14 +701,14 @@ function finishExam() {
       ok++;
       if (byLvl[q.level] !== undefined) byLvl[q.level]++;
     } else if (typeof logMistake === 'function') {
-      logMistake({ kind: 'exam', key: `exam:${q.tag}:${q.q.slice(0, 24)}`, q: q.q, ru: q.opts[q.ans], opts: q.opts, ans: q.ans });
+      logMistake({ kind: 'exam', key: `exam:${q.tag}:${q.q}`, q: q.q, ru: q.opts[q.ans], opts: q.opts, ans: q.ans });
     }
   });
   const pct = exam.qs.length ? Math.round((ok / exam.qs.length) * 100) : 0;
   exam.ok = ok;
   exam.pct = pct;
   if (exam.kind === 'jp-placement') {
-    const det = byLvl.N2 >= 3 ? 'N2' : byLvl.N3 >= 3 ? 'N3' : byLvl.N4 >= 3 ? 'N4' : 'N5';
+    let det='До N5';for(const lv of ['N5','N4','N3','N2']){if(byLvl[lv]<3)break;det=lv}
     exam.detected = det;
     db.profile ||= {};
     db.profile.jpLevel = det;
@@ -717,8 +717,8 @@ function finishExam() {
     const key = `${exam.kind}:${exam.level}`;
     db.examBest[key] = Math.max(db.examBest[key] || 0, pct);
   }
-  if (typeof addXp === 'function') addXp(25 + ok * 3);
-  bumpDaily('exam', 1);
+  (db.examHistory ||= []).push({date:dateKey(),name:exam.title,score:pct});
+  if(ok>0){addXp((pct>=70?25:0)+ok*3);bumpDaily('exam',1)}
   save();
   renderExam();
 }
@@ -733,14 +733,14 @@ function renderExamHub() {
   <div class="row-between">
     <div>
       <h1>🎓 ${trPick('Пробные экзамены и тест уровня JP', 'Сынақ емтихандары және JP деңгей тесті')}</h1>
-      <div class="muted">${trPick('Проверьте готовность к JLPT (N5–N2) и английскому (A1–B2) с таймером и разбором ошибок', 'Таймермен және қателерді талдаумен JLPT (N5–N2) мен ағылшын (A1–B2) дайындығын тексеріңіз')}</div>
+      <div class="muted">${trPick('Проверьте готовность к JLPT (N5–N2) и английскому (A1–C1) с таймером и разбором ошибок', 'Таймермен және қателерді талдаумен JLPT (N5–N2) мен ағылшын (A1–B2) дайындығын тексеріңіз')}</div>
     </div>
   </div>
 
   <div class="panel" style="margin:16px 0">
     <div class="row-between">
       <div>
-        <div class="lib-pill">🇯🇵 Адаптивный тест · 16 вопросов · 10 мин</div>
+        <div class="lib-pill">🇯🇵 Входной тест · 16 вопросов · 10 мин</div>
         <h2 style="margin:6px 0 4px">Определить мой уровень японского (N5–N2)</h2>
         <div class="muted">${jpLvl ? `Ваш текущий уровень JP: <b>JLPT ${esc(jpLvl)}</b>` : 'Проверьте словарь, кандзи и грамматику от N5 до N2'}</div>
       </div>
@@ -760,11 +760,11 @@ function renderExamHub() {
 
   <div class="sec-head"><h2>🇬🇧 Пробные экзамены English CEFR (20 вопросов · 15 мин)</h2></div>
   <div class="hub-grid">
-    ${['A1', 'A2', 'B1', 'B2'].map(lvl => `
+    ${['A1', 'A2', 'B1', 'B2','C1'].map(lvl => `
       <button class="hub-tile t-teal" data-act="exam-start" data-kind="en" data-lvl="${lvl}" style="text-align:left">
         <div class="hub-tile-top"><span class="hub-ico">🇬🇧</span><span class="hub-tag">${best['en:' + lvl] != null ? `Лучший: ${best['en:' + lvl]}%` : '20 вопр.'}</span></div>
         <b>English ${lvl} Mock</b>
-        <span>Oxford 3000 + Грамматика</span>
+        <span>Oxford 5000 + Грамматика</span>
       </button>`).join('')}
   </div>`;
   enhanceButtons(app);
@@ -781,7 +781,7 @@ function renderExam() {
     <div class="panel done result" style="margin-top:14px">
       <div class="big-emoji">${passed ? '🏆' : '📝'}</div>
       <h2>${esc(exam.title)}</h2>
-      ${exam.detected ? `<div class="lvl-big" style="margin:8px 0">JLPT ${esc(exam.detected)}</div>` : ''}
+      ${exam.detected ? `<div class="lvl-big" style="margin:8px 0">${esc(exam.detected)}</div>` : ''}
       <div class="score-big">${exam.ok} / ${exam.qs.length} (${exam.pct}%)</div>
       <p class="muted">${passed ? 'Отличный результат — экзамен сдан!' : 'Нужно набрать от 70%. Все ошибки добавлены в Центр ошибок.'}</p>
       <div class="btns">
@@ -995,19 +995,7 @@ function dailyStepSvg(key) {
   return typeof icon === 'function' ? icon(key) : '';
 }
 
-function getDailyPlanSteps() {
-  const h = db.history[dateKey()] || {};
-  const rev = (h.reviews || 0) + (h.games || 0);
-  const d = dailyState();
-  const mistN = typeof mistakesList === 'function' ? mistakesList().length : 0;
-  return [
-    { id: 'srs', iconKey: 'repeat', title: 'Повторить карточки', sub: `${Math.min(rev, 10)} / 10 повторений`, done: rev >= 10, href: '#/decks' },
-    { id: 'conj', iconKey: 'zap', title: 'Глаголы / Спряжение', sub: `${Math.min((d.conj || 0) + (d.verbs || 0), 5)} / 5 ответов`, done: (d.conj || 0) + (d.verbs || 0) >= 5, href: '#/jp-conj' },
-    { id: 'dlg', iconKey: 'message', title: 'Диалог или Чтение', sub: d.dialogue > 0 ? 'Выполнено' : '1 короткая практика', done: (d.dialogue || 0) > 0, href: '#/dialogues' },
-    { id: 'extra', iconKey: mistN ? 'test' : 'pen', title: mistN ? `Закрыть ошибки (${mistN})` : 'Пропись или Экзамен', sub: (d.draw || 0) + (d.exam || 0) > 0 ? 'Выполнено' : '5 минут практики', done: (d.draw || 0) + (d.exam || 0) > 0, href: mistN ? '#/mistakes' : '#/draw' },
-  ];
-}
-
+function getDailyPlanSteps(){return moki.plan()}
 function dailyPlanCardHtml() {
   const steps = getDailyPlanSteps();
   const doneN = steps.filter(s => s.done).length;
@@ -1017,10 +1005,10 @@ function dailyPlanCardHtml() {
   <section class="panel daily-plan-card">
     <div class="row-between">
       <div>
-        <div class="lib-pill">${dailyStepSvg('calendar')} 10-минутная тренировка дня</div>
-        <h2 style="margin:6px 0 2px">План на сегодня · ${doneN}/${steps.length}</h2>
+        <div class="lib-pill">${dailyStepSvg('calendar')} ${moki.txt("Ежедневные задания","Daily tasks","Күнделікті тапсырмалар","毎日の課題")}</div>
+        <h2 style="margin:6px 0 2px">${moki.txt("План на сегодня","Today","Бүгін","今日")} · ${doneN}/${steps.length}</h2>
       </div>
-      <a class="btn primary small" href="${next ? next.href : '#/daily'}">${next ? `${dailyStepSvg('play')}<span>${esc(next.title)}</span>` : `${dailyStepSvg('award')}<span>Итог дня</span>`}</a>
+      <a class="btn primary small" href="${next ? next.href : '#/daily'}">${next ? `${dailyStepSvg('play')}<span>${esc(next.title)}</span>` : `${dailyStepSvg('award')}<span>${moki.txt("Итог дня","Results","Қорытынды","結果")}</span>`}</a>
     </div>
     <div class="goal-bar" style="margin:10px 0 12px"><div style="width:${pct}%"></div></div>
     <div class="daily-steps-row">
@@ -1107,8 +1095,11 @@ const trainerActions = {
   'draw-clear': () => { drawState.strokes = []; redrawCanvas(); },
   'draw-ghost': () => { drawState.ghost = !drawState.ghost; renderDraw(); },
   'draw-done': () => {
+    if(!drawState.strokes.some(a=>a.length>=4))return toast('Сначала напишите знак на поле');
+    const required=drawPool()[drawState.idx]?.strokes;
+    if(required&&required!==drawState.strokes.length)return toast('Черт: '+drawState.strokes.length+'. По образцу нужно '+required+'.');
     drawState.doneCount++;
-    if (typeof addXp === 'function') addXp(5);
+    onceXP('draw:'+dateKey()+':'+drawState.set+':'+drawState.idx,5);
     if (typeof playSfx === 'function') playSfx('ok');
     bumpDaily('draw', 1);
     const list = drawPool();
@@ -1127,7 +1118,7 @@ const trainerActions = {
     const id = Number(el.dataset.id);
     const m = dlgDoneMap();
     if (m[id]) delete m[id];
-    else { m[id] = Date.now(); if (typeof addXp === 'function') addXp(15); bumpDaily('dialogue', 1); }
+    else { m[id] = Date.now(); if (typeof addXp === 'function') onceXP('dlg:'+id,15); bumpDaily('dialogue', 1); }
     save(); renderDialoguePage(id);
   },
   'dlg-q-pick': el => {
@@ -1136,7 +1127,7 @@ const trainerActions = {
     if (!d || dlgOpen.quizPicked[qi] !== undefined) return;
     dlgOpen.quizPicked[qi] = oi;
     const ok = oi === d.quiz[qi].ans;
-    if (ok && typeof addXp === 'function') addXp(5);
+    if(ok)onceXP('listen:'+d.id+':'+qi,5);
     if (typeof playSfx === 'function') playSfx(ok ? 'ok' : 'bad');
     bumpDaily('dialogue', 1);
     renderDialoguePage(d.id);
@@ -1148,7 +1139,7 @@ const trainerActions = {
     const rp = d.roleplay[dlgOpen.rpIdx];
     dlgOpen.rpPicked = i;
     const ok = i === rp.ans;
-    if (ok) { dlgOpen.rpScore++; if (typeof addXp === 'function') addXp(8); }
+    if (ok) { dlgOpen.rpScore++;onceXP('role:'+d.id+':'+dlgOpen.rpIdx,8); }
     if (typeof playSfx === 'function') playSfx(ok ? 'ok' : 'bad');
     bumpDaily('dialogue', 1);
     renderDialoguePage(d.id);
@@ -1205,11 +1196,11 @@ const trainerActions = {
   // 6. Daily Plan
   'daily-claim': () => {
     const d = dailyState();
-    if (!d.bonusClaimed) {
-      d.bonusClaimed = true;
+    if (!d.bonusClaimed && getDailyPlanSteps().every(x=>x.done)) {
+      d.bonusClaimed = true; moki.coins(12);
       if (typeof addXp === 'function') addXp(50);
       save();
-      toast('🎁 Получено +50 XP за план дня!');
+      toast('🎁 Получено 50 XP и 12 монет!');
     }
     renderDailyPlan();
   },
