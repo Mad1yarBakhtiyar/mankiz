@@ -417,6 +417,7 @@ function renderDialoguesList() {
   const done = all.filter(x => isDlgDone(x.id)).length;
   app.innerHTML = `
   <a href="#/library" class="back">← ${esc(t('nav_learn'))}</a>
+  ${radio.tile()}
   <div class="row-between">
     <div>
       <h1>🎧 ${trPick('Аудирование и живые диалоги', 'Тыңдалым және тірі диалогтар')}</h1>

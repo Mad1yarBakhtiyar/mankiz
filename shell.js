@@ -206,7 +206,7 @@ function navKeyFor(name) {
   if (['decks', 'deck', 'study', 'play', 'quizlet'].includes(name)) return 'decks';
   if (name === 'genki') return 'genki';
   if (name === 'vocab-check') return 'vocab-check';
-  if (['library', 'kana', 'kanji', 'kanji-build', 'triage', 'draw', 'dialogues', 'dialogue', 'exam', 'daily'].includes(name)) return 'learn';
+  if (['story', 'library', 'kana', 'kanji', 'kanji-build', 'triage', 'draw', 'dialogues', 'dialogue', 'exam', 'daily'].includes(name)) return 'learn';
   if (name === 'reading' || name === 'jp-reading') return 'reading';
   if (name === 'songs' || name === 'album') return 'songs';
   if (['grammar', 'jp-conj', 'en-verbs'].includes(name)) return 'grammar';
@@ -313,6 +313,7 @@ function openCommandPalette() {
     { ic: '🇯🇵', title: t('tile_gr_jp'), sub: '140 уроков JLPT N5–N3', href: '#/grammar/jp' },
     { ic: '📖', title: t('tile_read'), sub: '80 историй A1–B2 с переводом по клику', href: '#/reading' },
     { ic: '⛩️', title: 'Японское чтение (N5–N3)', sub: '50 историй на японском языке', href: '#/jp-reading' },
+    { ic: '🎙️', title: 'Park Radio', sub: 'Сюжетные диалоги English A1–C1', href: '#/story' },
     { ic: '🗣️', title: 'Диалоги и аудирование', sub: '24 живых диалога EN + JP и ролевая игра', href: '#/dialogues' },
     { ic: '🎧', title: t('tile_songs'), sub: 'Клипы YouTube, сленг и истории альбомов', href: '#/songs' },
     { ic: '🎓', title: 'Пробные экзамены Mock Exam', sub: 'JLPT N5–N2 и English CEFR A1–B2', href: '#/exam' },
@@ -621,6 +622,7 @@ function viewDashboard() {
       <a href="#/${url}"><i>${icon(key)}</i><div><b>${val}</b><small>${esc(t(label))}</small></div></a>`).join('')}
   </section>
   <div class="sec-head"><h2>${labels[2]}</h2><a class="sec-link" href="#/library">${esc(t('nav_learn'))} →</a></div>
+  ${radio.tile()}
   <section class="courses">
     ${course('en','CEFR · A1 – C1','library/oxford-3000',[['library/oxford-3000','Oxford 5000'],['grammar/en',t('nav_grammar')],['reading',t('nav_reading')]])}
     ${course('jp','JLPT · N5 – N2','genki',[['genki','Genki I'],['library/jlpt-n5','JLPT'],['grammar/jp',t('nav_grammar')]])}

@@ -99,6 +99,7 @@ function renderProfile() {
   app.innerHTML = `
   ${typeof pageHead === 'function' ? pageHead('🏆 Профиль и прогресс', 'Уровень, опыт XP, ачивки и карта активности') : '<h1>🏆 Профиль</h1>'}
 
+  ${radio.tile()}
   <section class="panel prof-rank-card">
     <div class="prof-rank-top">
       <div class="prof-avatar">${rk.icon}</div>

@@ -2222,7 +2222,7 @@ function render() {
   if (typeof renderNav === 'function') renderNav(navKeyFor(name));
   const app = $('#app');
 
-  if (name === 'decks' && typeof viewDecks === 'function') {
+  if (name === 'story') { currentRoute='story'; radio.show(p1,p2); } else if (name === 'decks' && typeof viewDecks === 'function') {
     currentRoute = 'decks';
     app.innerHTML = viewDecks();
   } else if (name === 'profile' && typeof renderProfile === 'function') {

@@ -119,3 +119,30 @@
 }
 .sidebar{scrollbar-color:var(--border) transparent}
 .today h1,.lesson h2,.sec-head h2{font-weight:750}
+
+.radio-wrap{max-width:750px;margin:auto}
+.radio-tile,.episode,.host{display:flex;gap:14px;align-items:center;color:var(--text);text-decoration:none}
+.radio-tile{margin:22px 0;padding:17px 21px;border-radius:19px;background:var(--accent-soft);border:1px solid var(--accent-border)}
+.radio-tile strong,.episode strong{margin-left:auto;color:var(--accent);white-space:nowrap}
+.radio-tile small,.radio-wrap small{display:block;color:var(--muted);font-size:14px}
+.face{flex:none;width:50px;height:50px;border-radius:50%}
+.radio-wrap .panel{margin:18px 0;padding:clamp(16px,3vw,32px)}
+.radio-wrap h2{margin:6px 0 17px;line-height:1.3}
+.chapter .episode{padding:12px 0;border-top:1px solid var(--border)}
+.episode[href]:hover b,.radio-tile:hover b{color:var(--accent)}
+.episode:not([href]),.chapter [aria-disabled]{opacity:.58;pointer-events:none}
+.chapter.later{background:var(--bg)}
+.chapter .btn,.studio-chat .btn{margin:12px 8px 0 0}
+.award{display:inline-block;font-weight:700;margin-top:12px;color:var(--accent)}
+.host{margin:22px 0 12px}
+.host .face{width:68px;height:68px}
+.speech{width:fit-content;max-width:90%;padding:13px 17px;border-radius:5px 18px 18px;background:var(--panel2);margin:12px 0;font-size:17px}
+.speech.mine{background:var(--accent);color:var(--on-accent);margin-left:auto;border-radius:18px 5px 18px 18px}
+.listen{border:0;background:var(--accent-soft);color:var(--accent);width:32px;height:32px;border-radius:50%;cursor:pointer}
+.reply{width:100%;display:block;border:1px solid var(--accent-border);background:var(--panel);color:var(--text);padding:13px 16px;text-align:left;font:600 16px/1.5 var(--font-sans);margin-top:10px;border-radius:14px;cursor:pointer}
+.reply:hover,.reply:focus-visible{background:var(--accent-soft);border-color:var(--accent)}
+#radio-end{margin-top:22px;scroll-margin-bottom:110px}
+.review-radio{border-top:1px solid var(--border);padding-top:14px;margin-top:18px}
+.review-radio p{margin:6px 0}
+@media(max-width:500px){.radio-tile,.episode{gap:9px;font-size:14px}.radio-tile{padding:14px}.radio-wrap small,.radio-tile small{font-size:12px}.episode .face{width:38px;height:38px}.speech{max-width:98%}}
+
